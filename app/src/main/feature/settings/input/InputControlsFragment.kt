@@ -321,9 +321,9 @@ class InputControlsFragment : Fragment() {
         val manager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager ?: return
         val listener =
             object : InputManager.InputDeviceListener {
-                override fun onInputDeviceAdded(deviceId: Int) = refreshControllersFromDeviceEvent()
-                override fun onInputDeviceRemoved(deviceId: Int) = refreshControllersFromDeviceEvent()
-                override fun onInputDeviceChanged(deviceId: Int) = refreshControllersFromDeviceEvent()
+                override fun onInputDeviceAdded(deviceId: Int) = refreshControllersFromDeviceEvent(deviceId, added = true)
+                override fun onInputDeviceRemoved(deviceId: Int) = refreshControllersFromDeviceEvent(deviceId, added = false)
+                override fun onInputDeviceChanged(deviceId: Int) = refreshControllersFromDeviceEvent(deviceId, added = null)
             }
         manager.registerInputDeviceListener(listener, null)
         this.inputManager = manager
@@ -340,11 +340,41 @@ class InputControlsFragment : Fragment() {
         inputDeviceListener = null
     }
 
-    private fun refreshControllersFromDeviceEvent() {
+    private fun refreshControllersFromDeviceEvent(deviceId: Int, added: Boolean?) {
         view?.post {
             if (!isAdded) return@post
+            when (added) {
+                true -> if (showControllerTest) syncTestTargetDevice()
+                false -> ControllerTestBus.disconnect(deviceId)
+                null -> Unit
+            }
             refreshVisibleControllers()
             publishUiState()
+        }
+    }
+
+    /**
+     * Re-publishes the tested controller after an input device is added. If the tested controller
+     * was disconnected and reconnected under a new device id, re-match it by descriptor so the
+     * test dialog picks it up again instead of staying stuck on the stale id.
+     */
+    private fun syncTestTargetDevice() {
+        if (testTargetDeviceId == Int.MIN_VALUE) return
+        val current = android.view.InputDevice.getDevice(testTargetDeviceId)
+        if (current != null && ExternalController.isGameController(current)) {
+            publishTestControllerCapabilities()
+            return
+        }
+        val descriptor = testController.id
+        if (descriptor.isNullOrEmpty()) return
+        for (id in android.view.InputDevice.getDeviceIds()) {
+            val dev = android.view.InputDevice.getDevice(id) ?: continue
+            if (dev.descriptor == descriptor && ExternalController.isGameController(dev)) {
+                testTargetDeviceId = id
+                ControllerTestBus.setTargetDevice(id)
+                publishTestControllerCapabilities()
+                return
+            }
         }
     }
 

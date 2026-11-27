@@ -1,6 +1,5 @@
 package com.winlator.cmod.shared.ui.controllertest
 
-import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -34,7 +33,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -81,102 +79,90 @@ private fun resolveGamepadSensorManager(deviceId: Int): SensorManager? {
     return try { fallbackDevice?.sensorManager } catch (e: Exception) { null }
 }
 
-private fun pickSensor(
-    deviceManager: SensorManager?,
-    fallbackManager: SensorManager,
-    type: Int,
-): Pair<Sensor?, SensorManager> {
-    val deviceSensor = deviceManager?.getDefaultSensor(type)
-    return if (deviceSensor != null) {
-        deviceSensor to deviceManager!!
-    } else {
-        fallbackManager.getDefaultSensor(type) to fallbackManager
-    }
-}
-
 @Composable
 fun GyroTestPanel(
     snapshot: ControllerTestSnapshot?,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val state = remember { mutableStateOf(GyroState()) }
     val deviceId = snapshot?.deviceId ?: Int.MIN_VALUE
     val padArt = remember(snapshot?.padArt) {
         PadArt.entries.getOrElse(snapshot?.padArt ?: -1) { PadArt.GENERIC }
     }
 
-    DisposableEffect(context, deviceId) {
-        val fallbackManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    DisposableEffect(deviceId) {
         val deviceManager = resolveGamepadSensorManager(deviceId)
 
-        val (gyroSensor, gyroManager) = pickSensor(deviceManager, fallbackManager, Sensor.TYPE_GYROSCOPE)
-        val (accelSensor, accelManager) = pickSensor(deviceManager, fallbackManager, Sensor.TYPE_ACCELEROMETER)
+        val gyroSensor = deviceManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        val accelSensor = deviceManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
         state.value = state.value.copy(
             hasGyro = gyroSensor != null,
             hasAccel = accelSensor != null,
         )
 
-        var rollRad = 0f
-        var pitchRad = 0f
-        var yawRad = 0f
-        var lastGyroTs = 0L
+        if (deviceManager != null) {
+            var rollRad = 0f
+            var pitchRad = 0f
+            var yawRad = 0f
+            var lastGyroTs = 0L
 
-        fun publishAttitude() {
-            state.value =
-                state.value.copy(
-                    rollDeg = rollRad * RAD_TO_DEG,
-                    pitchDeg = pitchRad * RAD_TO_DEG,
-                    yawDeg = yawRad * RAD_TO_DEG,
-                )
-        }
-
-        val listener =
-            object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    when (event.sensor.type) {
-                        Sensor.TYPE_GYROSCOPE -> {
-                            val g = event.values
-                            state.value = state.value.copy(gyro = g.copyOf())
-                            val ts = event.timestamp
-                            if (lastGyroTs != 0L) {
-                                val dt = ((ts - lastGyroTs) / 1e9f).coerceIn(0f, 0.1f)
-                                rollRad += g[0] * dt
-                                pitchRad += g[1] * dt
-                                yawRad += g[2] * dt
-                            }
-                            lastGyroTs = ts
-                            publishAttitude()
-                        }
-
-                        Sensor.TYPE_ACCELEROMETER -> {
-                            val a = event.values
-                            state.value = state.value.copy(accel = a.copyOf())
-                            val ax = a[0]
-                            val ay = a[1]
-                            val az = a[2]
-                            val norm = sqrt(ay * ay + az * az)
-                            if (norm > 0.01f) {
-                                val rollAcc = atan2(ay, az)
-                                val pitchAcc = atan2(-ax, norm)
-                                rollRad = rollRad * 0.95f + rollAcc * 0.05f
-                                pitchRad = pitchRad * 0.95f + pitchAcc * 0.05f
-                            }
-                            publishAttitude()
-                        }
-                    }
-                }
-
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            fun publishAttitude() {
+                state.value =
+                    state.value.copy(
+                        rollDeg = rollRad * RAD_TO_DEG,
+                        pitchDeg = pitchRad * RAD_TO_DEG,
+                        yawDeg = yawRad * RAD_TO_DEG,
+                    )
             }
 
-        gyroSensor?.let { gyroManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
-        accelSensor?.let { accelManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            val listener =
+                object : SensorEventListener {
+                    override fun onSensorChanged(event: SensorEvent) {
+                        when (event.sensor.type) {
+                            Sensor.TYPE_GYROSCOPE -> {
+                                val g = event.values
+                                state.value = state.value.copy(gyro = g.copyOf())
+                                val ts = event.timestamp
+                                if (lastGyroTs != 0L) {
+                                    val dt = ((ts - lastGyroTs) / 1e9f).coerceIn(0f, 0.1f)
+                                    rollRad += g[0] * dt
+                                    pitchRad += g[1] * dt
+                                    yawRad += g[2] * dt
+                                }
+                                lastGyroTs = ts
+                                publishAttitude()
+                            }
 
-        onDispose {
-            gyroManager.unregisterListener(listener)
-            accelManager.unregisterListener(listener)
+                            Sensor.TYPE_ACCELEROMETER -> {
+                                val a = event.values
+                                state.value = state.value.copy(accel = a.copyOf())
+                                val ax = a[0]
+                                val ay = a[1]
+                                val az = a[2]
+                                val norm = sqrt(ay * ay + az * az)
+                                if (norm > 0.01f) {
+                                    val rollAcc = atan2(ay, az)
+                                    val pitchAcc = atan2(-ax, norm)
+                                    rollRad = rollRad * 0.95f + rollAcc * 0.05f
+                                    pitchRad = pitchRad * 0.95f + pitchAcc * 0.05f
+                                }
+                                publishAttitude()
+                            }
+                        }
+                    }
+
+                    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                }
+
+            gyroSensor?.let { deviceManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+            accelSensor?.let { deviceManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+
+            onDispose {
+                deviceManager.unregisterListener(listener)
+            }
+        } else {
+            onDispose { }
         }
     }
 
