@@ -1235,6 +1235,8 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="session_gamepad_macros">Macros</string>
     <string name="session_gamepad_include_triggers_note">Also apply turbo to L2/R2 as digital presses</string>
     <string name="session_gamepad_square_deadzone">Square Deadzone</string>
+    <string name="session_gamepad_left_deadzone">Left stick deadzone: %1$d%%</string>
+    <string name="session_gamepad_right_deadzone">Right stick deadzone: %1$d%%</string>
     <string name="session_gamepad_invert_x">Invert X</string>
     <string name="session_gamepad_invert_y">Invert Y</string>
     <string name="session_gamepad_save_profile">Save Profile</string>

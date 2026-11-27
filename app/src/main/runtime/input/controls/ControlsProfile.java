@@ -281,6 +281,8 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
         if (controllerJSONObject.optBoolean("triggerTypeExplicit", false)) {
           controller.setTriggerType((byte) controllerJSONObject.getInt("triggerType"));
         }
+        controller.setDeadzoneLeft((float) controllerJSONObject.optDouble("deadzoneLeft", 0.1f));
+        controller.setDeadzoneRight((float) controllerJSONObject.optDouble("deadzoneRight", 0.1f));
         if (controllerJSONObject.has("steamTrackpadMode")) {
           controller.setSteamTrackpadMode(controllerJSONObject.getInt("steamTrackpadMode"));
         }

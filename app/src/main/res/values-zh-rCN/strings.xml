@@ -804,6 +804,8 @@
     <string name="session_gamepad_macros">宏</string>
     <string name="session_gamepad_include_triggers_note">同时将连发应用于 L2/R2 数字按压</string>
     <string name="session_gamepad_square_deadzone">方形死区</string>
+    <string name="session_gamepad_left_deadzone">左摇杆死区：%1$d%%</string>
+    <string name="session_gamepad_right_deadzone">右摇杆死区：%1$d%%</string>
     <string name="session_gamepad_invert_x">反转 X</string>
     <string name="session_gamepad_invert_y">反转 Y</string>
     <string name="session_gamepad_save_profile">保存配置文件</string>

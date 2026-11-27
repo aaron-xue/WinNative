@@ -230,6 +230,8 @@ data class InputControllerCardState(
     val reportRealIdentity: Boolean = false,
     val settingsExpanded: Boolean = false,
     val triggerTypeIndex: Int = 0,
+    val deadzoneLeftPercent: Int = 10,
+    val deadzoneRightPercent: Int = 10,
     val isSteamController: Boolean = false,
     val steamTrackpadModeIndex: Int = 1,
     val steamPaddleLabels: List<String> = emptyList(),
@@ -298,6 +300,7 @@ data class InputControlsScreenActions(
     val onOpenControllerSettings: (String) -> Unit,
     val onDismissControllerSettings: () -> Unit,
     val onControllerTriggerTypeChanged: (String, Int) -> Unit,
+    val onControllerDeadzoneChanged: (String, Boolean, Int) -> Unit,
     val onSteamTrackpadModeSelected: (String, Int) -> Unit,
     val onSteamPaddleClick: (String, Int) -> Unit,
 )
@@ -2609,14 +2612,12 @@ private fun ControllerCard(
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                if (state.showBindings && state.bindingCount > 0) {
-                    IconActionButton(
-                        image = Icons.Outlined.Delete,
-                        contentDescription = stringResource(R.string.common_ui_remove),
-                        tint = InputDanger,
-                        onClick = { actions.onRemoveController(state.controllerId) },
-                    )
-                }
+                IconActionButton(
+                    image = Icons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.common_ui_remove),
+                    tint = InputDanger,
+                    onClick = { actions.onRemoveController(state.controllerId) },
+                )
             }
 
             // Only offer this for a pad that is actually attached: the identity comes from the
@@ -2822,6 +2823,23 @@ private fun ControllerSettingsDialog(
                     ),
                 selectedIndex = state.triggerTypeIndex,
                 onSelected = { actions.onControllerTriggerTypeChanged(state.controllerId, it) },
+            )
+
+            Spacer(Modifier.height(InputItemGap))
+            SliderField(
+                label = stringResource(R.string.session_gamepad_left_deadzone, state.deadzoneLeftPercent),
+                value = state.deadzoneLeftPercent.toFloat(),
+                valueRange = 0f..100f,
+                steps = 99,
+                onValueChange = { actions.onControllerDeadzoneChanged(state.controllerId, true, it.roundToInt().coerceIn(0, 100)) },
+            )
+            Spacer(Modifier.height(InputCompactGap))
+            SliderField(
+                label = stringResource(R.string.session_gamepad_right_deadzone, state.deadzoneRightPercent),
+                value = state.deadzoneRightPercent.toFloat(),
+                valueRange = 0f..100f,
+                steps = 99,
+                onValueChange = { actions.onControllerDeadzoneChanged(state.controllerId, false, it.roundToInt().coerceIn(0, 100)) },
             )
 
             if (state.isSteamController) {

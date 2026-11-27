@@ -232,6 +232,9 @@ class InputControlsFragment : Fragment() {
                                 onControllerTriggerTypeChanged = { controllerId, index ->
                                     setControllerTriggerType(controllerId, index)
                                 },
+                                onControllerDeadzoneChanged = { controllerId, isLeftStick, percent ->
+                                    setControllerDeadzone(controllerId, isLeftStick, percent)
+                                },
                                 onImportProfile = { promptImportProfile() },
                                 onExportProfile = ::exportProfile,
                                 onControllerExpandedToggle = ::toggleControllerExpanded,
@@ -482,6 +485,8 @@ class InputControlsFragment : Fragment() {
                                     controller.triggerType == ExternalController.TRIGGER_IS_BUTTON -> 1
                                     else -> 2
                                 },
+                            deadzoneLeftPercent = (controller.deadzoneLeft * 100).toInt(),
+                            deadzoneRightPercent = (controller.deadzoneRight * 100).toInt(),
                             isSteamController = steamPads.containsKey(controller.id),
                             steamTrackpadModeIndex = controller.getSteamTrackpadMode(),
                             steamPaddleLabels =
@@ -521,6 +526,23 @@ class InputControlsFragment : Fragment() {
             0 -> controller.resetTriggerType()
             1 -> controller.setTriggerType(ExternalController.TRIGGER_IS_BUTTON)
             else -> controller.setTriggerType(ExternalController.TRIGGER_IS_AXIS)
+        }
+        persistControllerSettings(controller)
+        publishUiState()
+    }
+
+    // Per-pad stick deadzone override, persisted in the .icp profile (percent 0..100 -> 0f..1f).
+    private fun setControllerDeadzone(
+        controllerId: String,
+        isLeftStick: Boolean,
+        percent: Int,
+    ) {
+        val controller = findVisibleController(controllerId) ?: return
+        val deadzone = percent.coerceIn(0, 100) / 100.0f
+        if (isLeftStick) {
+            controller.setDeadzoneLeft(deadzone)
+        } else {
+            controller.setDeadzoneRight(deadzone)
         }
         persistControllerSettings(controller)
         publishUiState()

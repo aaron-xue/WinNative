@@ -1603,30 +1603,50 @@ public class WinHandler {
         && isShadowedBySdl(android.view.InputDevice.getDevice(deviceId))) {
       return null;
     }
+    ExternalController controller;
     if (this.controllers.containsKey(deviceId)) {
-      return this.controllers.get(deviceId);
-    }
-
-    // Check if another deviceId from the same physical controller already has a controller instance
-    android.view.InputDevice device = android.view.InputDevice.getDevice(deviceId);
-    if (device != null) {
-      String descriptor = device.getDescriptor();
-      for (Map.Entry<Integer, ExternalController> entry : this.controllers.entrySet()) {
-        android.view.InputDevice existing = android.view.InputDevice.getDevice(entry.getKey());
-        if (existing != null && descriptor.equals(existing.getDescriptor())) {
-          // Reuse the same ExternalController for sibling sub-devices
-          this.controllers.put(deviceId, entry.getValue());
-          return entry.getValue();
+      controller = this.controllers.get(deviceId);
+    } else {
+      // Check if another deviceId from the same physical controller already has a controller instance
+      controller = null;
+      android.view.InputDevice device = android.view.InputDevice.getDevice(deviceId);
+      if (device != null) {
+        String descriptor = device.getDescriptor();
+        for (Map.Entry<Integer, ExternalController> entry : this.controllers.entrySet()) {
+          android.view.InputDevice existing = android.view.InputDevice.getDevice(entry.getKey());
+          if (existing != null && descriptor.equals(existing.getDescriptor())) {
+            // Reuse the same ExternalController for sibling sub-devices
+            this.controllers.put(deviceId, entry.getValue());
+            controller = entry.getValue();
+            break;
+          }
+        }
+      }
+      if (controller == null) {
+        controller = ExternalController.getController(deviceId);
+        if (controller != null) {
+          controller.setContext(activity);
+          this.controllers.put(deviceId, controller);
         }
       }
     }
 
-    ExternalController controller = ExternalController.getController(deviceId);
     if (controller != null) {
-      controller.setContext(activity);
-      this.controllers.put(deviceId, controller);
+      applyProfileConfigToController(controller);
     }
     return controller;
+  }
+
+  // Applies per-pad .icp profile settings (trigger type, stick deadzone, Steam trackpad mode and
+  // paddle bindings) onto the live controller. Runs on every lookup so edits and profile switches
+  // take effect on the next input event.
+  private void applyProfileConfigToController(ExternalController controller) {
+    ControlsProfile profile = this.activity.getInputControlsView().getProfile();
+    if (profile == null) return;
+    ExternalController profileController = profile.getController(controller.getDeviceId());
+    if (profileController != null) {
+      controller.applyProfileConfig(profileController);
+    }
   }
 
   public boolean onGenericMotionEvent(MotionEvent event) {

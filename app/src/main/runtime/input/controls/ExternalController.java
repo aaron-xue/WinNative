@@ -55,11 +55,9 @@ public class ExternalController {
   private boolean triggerLPressedViaButton = false;
   private boolean triggerRPressedViaButton = false;
 
-  // Configurable deadzone, sensitivity, and inversion settings
+  // Configurable deadzone and inversion settings
   private float deadzoneLeft = 0.1f;
   private float deadzoneRight = 0.1f;
-  private float sensitivityLeft = 1.0f;
-  private float sensitivityRight = 1.0f;
   private boolean invertLeftX = false;
   private boolean invertLeftY = false;
   private boolean invertRightX = false;
@@ -81,14 +79,6 @@ public class ExternalController {
               break;
             case PreferenceKeys.DEADZONE_RIGHT:
               deadzoneRight = getFloatPref(sharedPreferences, PreferenceKeys.DEADZONE_RIGHT, 0.1f);
-              break;
-            case PreferenceKeys.SENSITIVITY_LEFT:
-              sensitivityLeft =
-                  getFloatPref(sharedPreferences, PreferenceKeys.SENSITIVITY_LEFT, 1.0f);
-              break;
-            case PreferenceKeys.SENSITIVITY_RIGHT:
-              sensitivityRight =
-                  getFloatPref(sharedPreferences, PreferenceKeys.SENSITIVITY_RIGHT, 1.0f);
               break;
             case PreferenceKeys.INVERT_LEFT_X:
               invertLeftX = sharedPreferences.getBoolean(PreferenceKeys.INVERT_LEFT_X, false);
@@ -150,8 +140,6 @@ public class ExternalController {
     // These don't seem to be used (yet?)
     this.deadzoneLeft = getFloatPref(prefs, PreferenceKeys.DEADZONE_LEFT, 0.1f);
     this.deadzoneRight = getFloatPref(prefs, PreferenceKeys.DEADZONE_RIGHT, 0.1f);
-    this.sensitivityLeft = getFloatPref(prefs, PreferenceKeys.SENSITIVITY_LEFT, 1.0f);
-    this.sensitivityRight = getFloatPref(prefs, PreferenceKeys.SENSITIVITY_RIGHT, 1.0f);
     this.invertLeftX = prefs.getBoolean(PreferenceKeys.INVERT_LEFT_X, false);
     this.invertLeftY = prefs.getBoolean(PreferenceKeys.INVERT_LEFT_Y, false);
     this.invertRightX = prefs.getBoolean(PreferenceKeys.INVERT_RIGHT_X, false);
@@ -177,6 +165,8 @@ public class ExternalController {
       this.triggerType = source.triggerType;
       this.triggerTypeExplicit = true;
     }
+    this.deadzoneLeft = source.deadzoneLeft;
+    this.deadzoneRight = source.deadzoneRight;
     this.steamTrackpadMode = source.steamTrackpadMode;
     for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
       this.setSteamPaddleBinding(i, source.getSteamPaddleBinding(i));
@@ -238,6 +228,22 @@ public class ExternalController {
     this.triggerTypeExplicit = false;
     this.hasAnalogTriggerAxis = deviceHasAnalogTriggerAxis();
     this.triggerType = autoTriggerType();
+  }
+
+  public float getDeadzoneLeft() {
+    return deadzoneLeft;
+  }
+
+  public float getDeadzoneRight() {
+    return deadzoneRight;
+  }
+
+  public void setDeadzoneLeft(float deadzone) {
+    this.deadzoneLeft = deadzone;
+  }
+
+  public void setDeadzoneRight(float deadzone) {
+    this.deadzoneRight = deadzone;
   }
 
   public boolean isUseRealIdentity() { return useRealIdentity; }
@@ -378,6 +384,8 @@ public class ExternalController {
       controllerJSONObject.put("controllerBindings", controllerBindingsJSONArray);
       controllerJSONObject.put("triggerType", (int) this.triggerType);
       controllerJSONObject.put("triggerTypeExplicit", this.triggerTypeExplicit);
+      controllerJSONObject.put("deadzoneLeft", Float.valueOf(this.deadzoneLeft));
+      controllerJSONObject.put("deadzoneRight", Float.valueOf(this.deadzoneRight));
       controllerJSONObject.put("steamTrackpadMode", this.steamTrackpadMode);
       JSONArray steamPaddleBindingsJSONArray = new JSONArray();
       for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
@@ -619,8 +627,11 @@ public class ExternalController {
     if (Math.abs(value2) <= flat) {
       return 0.0f;
     }
-    if ((axis == 0 || axis == 1 || axis == 11 || axis == 12 || axis == 13 || axis == 14) && Math.abs(value2) >= 0.15f) {
-      return value2;
+    if (axis == 0 || axis == 1 || axis == 11 || axis == 12 || axis == 13 || axis == 14) {
+      float deadzone = (axis == 0 || axis == 1) ? deadzoneLeft : deadzoneRight;
+      if (Math.abs(value2) >= deadzone) {
+        return value2;
+      }
     }
     return 0.0f;
   }
