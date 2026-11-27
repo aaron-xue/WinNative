@@ -3680,6 +3680,13 @@ Installed path:
     <string name="controller_test_vibration_test_title">Vibration test</string>
     <string name="controller_test_vibration_test_all">Test all motors</string>
     <string name="controller_test_vibration_test_motor">Motor %1$d</string>
+    <string name="controller_test_gyro_attitude">Attitude</string>
+    <string name="controller_test_gyro_heading">Heading</string>
+    <string name="controller_test_gyro_pitch">Pitch</string>
+    <string name="controller_test_gyro_roll">Roll</string>
+    <string name="controller_test_gyro_gyroscope">Gyroscope</string>
+    <string name="controller_test_gyro_accelerometer">Accelerometer</string>
+    <string name="controller_test_gyro_sensor_missing">No motion sensors detected</string>
 
     <!-- Graphics Driver Settings -->
     <string name="settings_help_graphics_driver_title">Graphics Driver Settings Reference</string>

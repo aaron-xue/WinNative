@@ -3529,6 +3529,13 @@
     <string name="controller_test_vibration_test_title">振动测试</string>
     <string name="controller_test_vibration_test_all">测试全部马达</string>
     <string name="controller_test_vibration_test_motor">马达 %1$d</string>
+    <string name="controller_test_gyro_attitude">姿态预览</string>
+    <string name="controller_test_gyro_heading">朝向</string>
+    <string name="controller_test_gyro_pitch">俯仰</string>
+    <string name="controller_test_gyro_roll">翻滚</string>
+    <string name="controller_test_gyro_gyroscope">陀螺仪</string>
+    <string name="controller_test_gyro_accelerometer">加速度计</string>
+    <string name="controller_test_gyro_sensor_missing">未检测到运动传感器</string>
     <string name="container_display_server">显示服务器</string>
     <string name="settings_content_badge_online">联机</string>
     <string name="settings_drivers_android">Android</string>

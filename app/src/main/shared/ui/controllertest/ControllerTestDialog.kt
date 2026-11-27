@@ -154,7 +154,10 @@ fun ControllerTestDialog(
                                 )
 
                             ControllerTestTab.GYRO ->
-                                EmptyTabPanel(modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = panelMax))
+                                GyroTestPanel(
+                                    snapshot = snap,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = panelMax),
+                                )
                         }
                     }
                 }
@@ -177,11 +180,6 @@ private fun TestTabBar(
         SegItem(stringResource(R.string.session_gamepad_vibrate), selected == ControllerTestTab.VIBRATION) { onSelect(ControllerTestTab.VIBRATION) }
         SegItem(stringResource(R.string.session_gyroscope_title), selected == ControllerTestTab.GYRO) { onSelect(ControllerTestTab.GYRO) }
     }
-}
-
-@Composable
-private fun EmptyTabPanel(modifier: Modifier = Modifier) {
-    Box(modifier)
 }
 
 @Composable
