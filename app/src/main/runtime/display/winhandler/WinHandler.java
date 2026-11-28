@@ -233,6 +233,11 @@ public class WinHandler {
       if (assignConnectedDeviceIfPossible(deviceId, "startup-scan")) {
         assignedCount++;
       }
+      // Mirror the hot-plug path: pair Joy-Con halves and bind their gyro listener. Devices already
+      // connected before the container starts never fire onInputDeviceAdded, so without this their
+      // gyro stays silent in the container even though the settings test reads the sensor directly.
+      tryPairJoyCon(deviceId);
+      registerControllerGyroListener(deviceId);
     }
 
     GamepadIdentityStore.configurePreAssignedControllers(this.controllers, this.deviceToSlot);
@@ -1977,7 +1982,7 @@ public class WinHandler {
       controllerPitch += x * seconds;
       applyGyroOrientation(controllerYaw, controllerPitch, true);
     } else {
-      applyGyroData(x, y, true, mouseMode);
+      applyGyroData(x, y, true, mouseMode, true);
     }
   }
 
@@ -1985,10 +1990,10 @@ public class WinHandler {
     if (usesControllerGyro()) return;
     applyGyroData(
         rawGyroX, rawGyroY, getGyroSettings().enabled,
-        this.preferences.getBoolean("mouse_gyro_enabled", false));
+        this.preferences.getBoolean("mouse_gyro_enabled", false), false);
   }
 
-  private void applyGyroData(float rawGyroX, float rawGyroY, boolean enabled, boolean mouseMode) {
+  private void applyGyroData(float rawGyroX, float rawGyroY, boolean enabled, boolean mouseMode, boolean controllerSource) {
     GyroSettings gyroSettings = getGyroSettings();
     if (!enabled) {
       resetGyroRuntimeState();
@@ -1997,7 +2002,7 @@ public class WinHandler {
     }
 
     if (mouseMode) {
-        updateGyroDataMouse(rawGyroX, rawGyroY, gyroSettings);
+        updateGyroDataMouse(rawGyroX, rawGyroY, gyroSettings, controllerSource);
         return;
     }
     
@@ -2182,7 +2187,7 @@ public class WinHandler {
 
   public void refreshControllerMappings() {}
 
-  private void updateGyroDataMouse(float rawGyroX, float rawGyroY, GyroSettings gyroSettings) {
+  private void updateGyroDataMouse(float rawGyroX, float rawGyroY, GyroSettings gyroSettings, boolean controllerSource) {
     // Mouse mode doesn't use the stick: clear any overlay left by a prior stick session.
     if (this.lastGyroTargetSource != GAMEPAD_SOURCE_NONE) {
       clearLastGyroTarget();
@@ -2192,7 +2197,11 @@ public class WinHandler {
 
     Binding activator = getGyroMouseActivator();
     boolean active;
-    if (activator.isMouse() || activator.isKeyboard()) {
+    if (controllerSource) {
+      // A controller's own gyro mouse mode is always-on: no activator button gating.
+      active = true;
+      this.lastGyroActive = true;
+    } else if (activator.isMouse() || activator.isKeyboard()) {
       active = gyroSettings.mode == 1 ? this.gyroToggleEnabled : this.gyroMouseActivatorPressed;
       this.lastGyroActive = active;
     } else {
@@ -2221,7 +2230,13 @@ public class WinHandler {
     int dx = (int) this.accumulatedGyroX;
     int dy = (int) this.accumulatedGyroY;
     if (dx != 0 || dy != 0) {
-      mouseMoveDelta(dx, dy);
+      XServer xServer = this.activity.getXServer();
+      if (xServer != null && !xServer.isRelativeMouseMovement()) {
+        xServer.injectPointerMoveDelta(dx, dy);
+      } else {
+        if (xServer != null) xServer.updatePointerForDisplayDelta(dx, dy);
+        mouseMoveDelta(dx, dy);
+      }
       this.activity.notifyPointerActivity();
       this.accumulatedGyroX -= dx;
       this.accumulatedGyroY -= dy;
@@ -2346,7 +2361,8 @@ public class WinHandler {
   }
 
   private boolean shouldApplyGyroToTarget(int source, ExternalController controller) {
-    if (this.preferences.getBoolean("mouse_gyro_enabled", false)) {
+    if (this.preferences.getBoolean("mouse_gyro_enabled", false)
+        || (usesControllerGyro() && isControllerGyroMouseEnabled(this.currentController))) {
       return false; // mouse mode doesn't overlay the stick
     }
     int preferredSource = resolveGyroTargetSource();
@@ -2482,13 +2498,10 @@ public class WinHandler {
   }
 
   private boolean isGyroMouseGated() {
-    if (this.preferences.getBoolean("gyro_enabled", false)
-        && this.preferences.getBoolean("mouse_gyro_enabled", false)) {
-      return true;
-    }
-    // Per-controller mouse mode: track the activator whenever the active controller's own gyro is
-    // routing to relative mouse movement, even if the global phone/tablet gyro is disabled.
-    return usesControllerGyro() && isControllerGyroMouseEnabled(this.currentController);
+    // Only the global phone/tablet mouse-gyro mode is activator-gated; a controller's own gyro
+    // mouse mode is always-on and never tracks the mouse/keyboard activator.
+    return this.preferences.getBoolean("gyro_enabled", false)
+        && this.preferences.getBoolean("mouse_gyro_enabled", false);
   }
 
   // Rising-edge guarded, so the same press arriving on more than one path stays idempotent.
