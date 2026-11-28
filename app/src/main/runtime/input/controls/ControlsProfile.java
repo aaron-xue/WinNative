@@ -284,6 +284,8 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
         controller.setDeadzoneLeft((float) controllerJSONObject.optDouble("deadzoneLeft", 0.1f));
         controller.setDeadzoneRight((float) controllerJSONObject.optDouble("deadzoneRight", 0.1f));
         controller.setMergeJoyConEnabled(controllerJSONObject.optBoolean("mergeJoyConEnabled", true));
+        controller.setGyroEnabled(controllerJSONObject.optBoolean("gyroEnabled", true));
+        controller.setGyroMouseEnabled(controllerJSONObject.optBoolean("gyroMouseEnabled", false));
         if (controllerJSONObject.has("steamTrackpadMode")) {
           controller.setSteamTrackpadMode(controllerJSONObject.getInt("steamTrackpadMode"));
         }

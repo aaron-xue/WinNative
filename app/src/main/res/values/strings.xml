@@ -1278,6 +1278,11 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="joycon_merge_enabled_title">Merge Joy-Con Pair</string>
     <string name="joycon_merge_enabled_summary">Only when both halves enable this option and belong to the same Joy-Con set (matching MAC) are they automatically merged into a single virtual gamepad.</string>
 
+    <string name="controller_gyro_enabled_title">Built-in Gyroscope</string>
+    <string name="controller_gyro_enabled_summary">Use this controller\'s own gyroscope to drive the aim, independent of the phone/tablet gyroscope. A merged Joy-Con sources from its right half.</string>
+    <string name="controller_gyro_mouse_enabled_title">Experimental Mouse Movement</string>
+    <string name="controller_gyro_mouse_enabled_summary">When enabled, this controller\'s gyroscope drives relative mouse movement instead of the right stick.</string>
+
     <!-- Session > Gyroscope -->
     <string name="session_gyroscope_title">Gyroscope</string>
     <string name="session_gyroscope_calibrate">Calibrate Gyroscope</string>

@@ -847,6 +847,11 @@
     <string name="joycon_merge_enabled_title">合并 Joy-Con 手柄</string>
     <string name="joycon_merge_enabled_summary">仅当左右两半都开启此选项、且属于同一套 Joy-Con（MAC 相同）时，才会自动合并为一个虚拟手柄。</string>
 
+    <string name="controller_gyro_enabled_title">内置陀螺仪</string>
+    <string name="controller_gyro_enabled_summary">使用此控制器自带的陀螺仪驱动瞄准，独立于手机/平板陀螺仪。合并态的 Joy-Con 默认使用右半边的陀螺仪数据。</string>
+    <string name="controller_gyro_mouse_enabled_title">实验性鼠标移动</string>
+    <string name="controller_gyro_mouse_enabled_summary">开启后，此控制器的陀螺仪将驱动相对鼠标移动，而不是右摇杆。</string>
+
     <string name="session_gyroscope_title">陀螺仪</string>
     <string name="session_gyroscope_calibrate">校准陀螺仪</string>
     <string name="session_gyroscope_enable_right_stick">启用右摇杆陀螺仪运动</string>

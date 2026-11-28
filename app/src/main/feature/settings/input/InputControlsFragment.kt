@@ -242,6 +242,12 @@ class InputControlsFragment : Fragment() {
                                 onControllerMergeJoyConChanged = { controllerId, enabled ->
                                     setControllerMergeJoyCon(controllerId, enabled)
                                 },
+                                onControllerGyroEnabledChanged = { controllerId, enabled ->
+                                    setControllerGyroEnabled(controllerId, enabled)
+                                },
+                                onControllerGyroMouseEnabledChanged = { controllerId, enabled ->
+                                    setControllerGyroMouseEnabled(controllerId, enabled)
+                                },
                                 onImportProfile = { promptImportProfile() },
                                 onExportProfile = ::exportProfile,
                                 onControllerExpandedToggle = ::toggleControllerExpanded,
@@ -557,6 +563,9 @@ class InputControlsFragment : Fragment() {
                                 },
                             isJoyCon = isJoyConController(controller),
                             mergeJoyConEnabled = controller.isMergeJoyConEnabled,
+                            hasGyro = controllerHasGyro(controller),
+                            gyroEnabled = controller.isGyroEnabled,
+                            gyroMouseEnabled = controller.isGyroMouseEnabled,
                         )
                     },
                 dialog = dialogState,
@@ -620,6 +629,30 @@ class InputControlsFragment : Fragment() {
     ) {
         val controller = findVisibleController(controllerId) ?: return
         controller.setMergeJoyConEnabled(enabled)
+        persistControllerSettings(controller)
+        publishUiState()
+    }
+
+    // Per-pad built-in gyro toggle, persisted in the .icp profile. Independent from the global
+    // phone/tablet gyro toggle so each controller decides whether its own IMU drives the aim.
+    private fun setControllerGyroEnabled(
+        controllerId: String,
+        enabled: Boolean,
+    ) {
+        val controller = findVisibleController(controllerId) ?: return
+        controller.setGyroEnabled(enabled)
+        persistControllerSettings(controller)
+        publishUiState()
+    }
+
+    // Per-pad experimental mouse-movement toggle: routes this controller's gyro to relative mouse
+    // movement instead of the right stick. Persisted in the .icp profile like the other switches.
+    private fun setControllerGyroMouseEnabled(
+        controllerId: String,
+        enabled: Boolean,
+    ) {
+        val controller = findVisibleController(controllerId) ?: return
+        controller.setGyroMouseEnabled(enabled)
         persistControllerSettings(controller)
         publishUiState()
     }
@@ -1632,6 +1665,22 @@ class InputControlsFragment : Fragment() {
     private fun isJoyConController(controller: ExternalController): Boolean {
         val device = android.view.InputDevice.getDevice(controller.deviceId) ?: return false
         return JoyCon.side(device) != JoyCon.SIDE_NONE
+    }
+
+    // Whether a per-controller gyro switch should be shown. A merged Joy-Con is virtual but still
+    // exposes gyro through its right half, so it is considered gyro-capable here.
+    private fun controllerHasGyro(controller: ExternalController): Boolean {
+        if (controller.steamHasGyro) return true
+        if (JoyConPairResolver.isMergedDeviceId(controller.deviceId)) return true
+        val device = android.view.InputDevice.getDevice(controller.deviceId) ?: return false
+        val side = JoyCon.side(device)
+        if (side != JoyCon.SIDE_NONE) return true
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return false
+        return try {
+            device.sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun findEditingBinding(

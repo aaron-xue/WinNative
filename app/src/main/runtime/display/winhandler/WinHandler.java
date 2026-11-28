@@ -2,9 +2,14 @@ package com.winlator.cmod.runtime.display.winhandler;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.hardware.input.InputManager;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
@@ -107,6 +112,8 @@ public class WinHandler {
   // Joy-Con deviceId -> the pair it belongs to (or null when it acts as a standalone pad).
   private final Map<String, VirtualJoyConPair> joyConPairs = new HashMap<>();
   private final Map<Integer, String> deviceToJoyConPair = new HashMap<>();
+  // Physical deviceId -> the SensorEventListener bound to that pad's own sensor hub (API 31+).
+  private final Map<Integer, SensorEventListener> controllerGyroListeners = new HashMap<>();
   private int nextMergedDeviceId = JoyConPairResolver.MERGED_DEVICE_ID_BASE;
   private byte inputType = 4;
   private final List<Integer> gamepadClients = new CopyOnWriteArrayList();
@@ -162,10 +169,12 @@ public class WinHandler {
           WinHandler.this.cancelPendingDeviceRelease(deviceId);
           WinHandler.this.assignConnectedDeviceIfPossible(deviceId, "hotplug");
           WinHandler.this.tryPairJoyCon(deviceId);
+          WinHandler.this.registerControllerGyroListener(deviceId);
         }
 
         @Override
         public void onInputDeviceRemoved(int deviceId) {
+          WinHandler.this.unregisterControllerGyroListener(deviceId);
           WinHandler.this.scheduleDeviceRelease(deviceId);
         }
 
@@ -571,6 +580,7 @@ public class WinHandler {
     if (this.sendExecutor != null) this.sendExecutor.shutdownNow();
     if (this.receiveExecutor != null) this.receiveExecutor.shutdownNow();
     if (this.vibrationExecutor != null) this.vibrationExecutor.shutdownNow();
+    unregisterAllControllerGyroListeners();
   }
 
   // Hand the socket/threads to a replacement handler while keeping the fake-input writers/rings the running guest is mapped to (unlike stop()).
@@ -595,6 +605,7 @@ public class WinHandler {
     if (this.sendExecutor != null) this.sendExecutor.shutdownNow();
     if (this.receiveExecutor != null) this.receiveExecutor.shutdownNow();
     if (this.vibrationExecutor != null) this.vibrationExecutor.shutdownNow();
+    unregisterAllControllerGyroListeners();
   }
 
   private void applyInitHandshake() {
@@ -858,7 +869,7 @@ public class WinHandler {
   // Menu owns the controller while open; zero tracked state and push it once so nothing stays held in the guest.
   public void neutralizeControllers() {
     resetGyroRuntimeState();
-    steamGyroTimestamp = 0;
+    controllerGyroTimestamp = 0;
     for (ExternalController pad : this.sdlPads.values()) {
       Integer slot = this.deviceToSlot.get(pad.getDeviceId());
       if (slot != null && this.writers[slot] != null) {
@@ -1828,50 +1839,164 @@ public class WinHandler {
     currentController = getController(0);
   }
 
-  private long steamGyroTimestamp;
-  private int steamGyroDevice = Integer.MIN_VALUE;
-  private float steamYaw, steamPitch;
+  private long controllerGyroTimestamp;
+  private int controllerGyroDevice = Integer.MIN_VALUE;
+  private float controllerYaw, controllerPitch;
 
-  private boolean usesSteamGyro() {
-    return this.currentController != null && this.currentController.steamHasGyro
-        && this.sdlPads.containsKey(this.currentController.getDeviceId());
+  // Returns true when the active controller supplies its own gyro and the phone/tablet IMU should
+  // stand down. Gated per-controller by gyroEnabled, independent of the global gyro toggle.
+  private boolean usesControllerGyro() {
+    ExternalController controller = this.currentController;
+    if (controller == null || !isControllerGyroEnabled(controller)) {
+      return false;
+    }
+    if (controller.steamHasGyro) {
+      return this.sdlPads.containsKey(controller.getDeviceId());
+    }
+    if (isMergedJoyConDeviceId(controller.getDeviceId())) {
+      return true; // merged Joy-Con sources gyro from its right half
+    }
+    return controllerImuHasGyro(controller);
+  }
+
+  // Whether the controller's own hardware exposes a gyro. A merged Joy-Con is virtual but sources
+  // from the right half's IMU; other pads expose it through their InputDevice sensor hub.
+  private boolean controllerImuHasGyro(ExternalController controller) {
+    if (controller == null) return false;
+    if (isMergedJoyConDeviceId(controller.getDeviceId())) return true;
+    int deviceId = controller.getDeviceId();
+    if (deviceId < 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
+    android.view.InputDevice device = android.view.InputDevice.getDevice(deviceId);
+    if (device == null) return false;
+    try {
+      return device.getSensorManager().getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  // Effective per-controller gyro gate: each controller carries its own switch, persisted in the
+  // .icp profile and independent from the global phone/tablet gyro toggle.
+  private boolean isControllerGyroEnabled(ExternalController controller) {
+    return controller != null && controller.isGyroEnabled();
+  }
+
+  // Whether the active controller should drive relative mouse movement instead of the right stick.
+  // Per-device override of the global mouse-gyro mode, persisted in the .icp profile.
+  private boolean isControllerGyroMouseEnabled(ExternalController controller) {
+    return controller != null && controller.isGyroMouseEnabled();
+  }
+
+  // Whether the given pad is the gyro source of the currently active controller: either the active
+  // pad itself or, for a merged Joy-Con, its right half.
+  private boolean isActiveGyroSource(ExternalController pad) {
+    if (this.currentController == null || pad == null) return false;
+    int activeDeviceId = this.currentController.getDeviceId();
+    if (isMergedJoyConDeviceId(activeDeviceId)) {
+      VirtualJoyConPair pair = this.joyConPairs.get(this.currentController.getId());
+      return pair != null && pair.rightDeviceId == pad.getDeviceId();
+    }
+    return activeDeviceId == pad.getDeviceId();
+  }
+
+  // Binds a gyro listener to a physical controller's own sensor hub (Android 12+). Steam pads are
+  // skipped here: their IMU arrives through the native Steam bridge, not the Android sensor hub.
+  private void registerControllerGyroListener(int deviceId) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+    if (this.controllerGyroListeners.containsKey(deviceId)) return;
+    InputDevice device = InputDevice.getDevice(deviceId);
+    if (device == null) return;
+    SensorManager mgr;
+    Sensor gyro;
+    try {
+      mgr = device.getSensorManager();
+      gyro = mgr == null ? null : mgr.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+    } catch (Exception e) {
+      return;
+    }
+    if (mgr == null || gyro == null) return;
+    ExternalController controller = getController(deviceId);
+    if (controller == null || controller.steamHasGyro) return;
+
+    // Capture the resolved pad so high-frequency sensor callbacks don't re-run profile lookups.
+    final ExternalController pad = controller;
+    SensorEventListener listener =
+        new SensorEventListener() {
+          @Override
+          public void onSensorChanged(SensorEvent event) {
+            WinHandler.this.updateControllerGyroData(
+                pad, event.values[0], event.values[1], event.timestamp);
+          }
+
+          @Override
+          public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        };
+    this.controllerGyroListeners.put(deviceId, listener);
+    mgr.registerListener(listener, gyro, SensorManager.SENSOR_DELAY_GAME);
+  }
+
+  private void unregisterControllerGyroListener(int deviceId) {
+    SensorEventListener listener = this.controllerGyroListeners.remove(deviceId);
+    if (listener == null) return;
+    InputDevice device = InputDevice.getDevice(deviceId);
+    if (device != null) {
+      try {
+        device.getSensorManager().unregisterListener(listener);
+      } catch (Exception ignored) {
+      }
+    }
+  }
+
+  private void unregisterAllControllerGyroListeners() {
+    for (Integer deviceId : new ArrayList<>(this.controllerGyroListeners.keySet())) {
+      unregisterControllerGyroListener(deviceId);
+    }
   }
 
   public void updateSteamGyroData(ExternalController pad, float x, float y, long timestampNanos) {
-    if (this.currentController == null || this.currentController.getDeviceId() != pad.getDeviceId()) return;
-    float seconds = steamGyroDevice == pad.getDeviceId() && steamGyroTimestamp != 0
-        ? (timestampNanos - steamGyroTimestamp) / 1_000_000_000f : 0f;
+    updateControllerGyroData(pad, x, y, timestampNanos);
+  }
+
+  // Controller IMU entry point (non-Steam pads, including single/merged Joy-Con). Gate on the
+  // active controller's switch and only accept samples from its gyro source (right half when merged).
+  private void updateControllerGyroData(ExternalController pad, float x, float y, long timestampNanos) {
+    if (pad == null || this.currentController == null) return;
+    if (!usesControllerGyro() || !isActiveGyroSource(pad)) return;
+    float seconds = controllerGyroDevice == pad.getDeviceId() && controllerGyroTimestamp != 0
+        ? (timestampNanos - controllerGyroTimestamp) / 1_000_000_000f : 0f;
     if (seconds < 0 || seconds > 0.1f) seconds = 0;
-    if (steamGyroDevice != pad.getDeviceId()) {
-      steamYaw = steamPitch = 0;
+    if (controllerGyroDevice != pad.getDeviceId()) {
+      controllerYaw = controllerPitch = 0;
       recenterGyroOrientation();
     }
-    steamGyroDevice = pad.getDeviceId();
-    steamGyroTimestamp = timestampNanos;
-    if (this.preferences.getBoolean("gyro_orientation_enabled", false)
-        && !this.preferences.getBoolean("mouse_gyro_enabled", false)) {
-      steamYaw += y * seconds;
-      steamPitch += x * seconds;
-      applyGyroOrientation(steamYaw, steamPitch);
+    controllerGyroDevice = pad.getDeviceId();
+    controllerGyroTimestamp = timestampNanos;
+    boolean mouseMode = isControllerGyroMouseEnabled(this.currentController);
+    if (this.preferences.getBoolean("gyro_orientation_enabled", false) && !mouseMode) {
+      controllerYaw += y * seconds;
+      controllerPitch += x * seconds;
+      applyGyroOrientation(controllerYaw, controllerPitch, true);
     } else {
-      applyGyroData(x, y);
+      applyGyroData(x, y, true, mouseMode);
     }
   }
 
   public void updateGyroData(float rawGyroX, float rawGyroY) {
-    if (usesSteamGyro()) return;
-    applyGyroData(rawGyroX, rawGyroY);
+    if (usesControllerGyro()) return;
+    applyGyroData(
+        rawGyroX, rawGyroY, getGyroSettings().enabled,
+        this.preferences.getBoolean("mouse_gyro_enabled", false));
   }
 
-  private void applyGyroData(float rawGyroX, float rawGyroY) {
+  private void applyGyroData(float rawGyroX, float rawGyroY, boolean enabled, boolean mouseMode) {
     GyroSettings gyroSettings = getGyroSettings();
-    if (!gyroSettings.enabled) {
+    if (!enabled) {
       resetGyroRuntimeState();
       clearLastGyroTarget();
       return;
     }
 
-    if (this.preferences.getBoolean("mouse_gyro_enabled", false)) {
+    if (mouseMode) {
         updateGyroDataMouse(rawGyroX, rawGyroY, gyroSettings);
         return;
     }
@@ -1903,13 +2028,13 @@ public class WinHandler {
 
   // Tilt-to-position path: drives the stick from absolute yaw/pitch offset, so a held tilt sustains.
   public void updateGyroOrientation(float yaw, float pitch) {
-    if (usesSteamGyro()) return;
-    applyGyroOrientation(yaw, pitch);
+    if (usesControllerGyro()) return;
+    applyGyroOrientation(yaw, pitch, getGyroSettings().enabled);
   }
 
-  private void applyGyroOrientation(float yaw, float pitch) {
+  private void applyGyroOrientation(float yaw, float pitch, boolean enabled) {
     GyroSettings gyroSettings = getGyroSettings();
-    if (!gyroSettings.enabled) {
+    if (!enabled) {
       resetGyroRuntimeState();
       clearLastGyroTarget();
       return;
@@ -2162,7 +2287,7 @@ public class WinHandler {
   private ExternalController getPreferredGyroController() {
     if (this.currentController != null) {
       int deviceId = this.currentController.getDeviceId();
-      if (this.sdlPads.containsKey(deviceId)) {
+      if (this.sdlPads.containsKey(deviceId) || isMergedJoyConDeviceId(deviceId)) {
         return this.currentController;
       }
       return deviceId >= 0 && android.view.InputDevice.getDevice(deviceId) != null
@@ -2221,10 +2346,6 @@ public class WinHandler {
   }
 
   private boolean shouldApplyGyroToTarget(int source, ExternalController controller) {
-    GyroSettings gyroSettings = getGyroSettings();
-    if (!gyroSettings.enabled) {
-      return false;
-    }
     if (this.preferences.getBoolean("mouse_gyro_enabled", false)) {
       return false; // mouse mode doesn't overlay the stick
     }
@@ -2361,8 +2482,13 @@ public class WinHandler {
   }
 
   private boolean isGyroMouseGated() {
-    return this.preferences.getBoolean("gyro_enabled", false)
-        && this.preferences.getBoolean("mouse_gyro_enabled", false);
+    if (this.preferences.getBoolean("gyro_enabled", false)
+        && this.preferences.getBoolean("mouse_gyro_enabled", false)) {
+      return true;
+    }
+    // Per-controller mouse mode: track the activator whenever the active controller's own gyro is
+    // routing to relative mouse movement, even if the global phone/tablet gyro is disabled.
+    return usesControllerGyro() && isControllerGyroMouseEnabled(this.currentController);
   }
 
   // Rising-edge guarded, so the same press arriving on more than one path stays idempotent.

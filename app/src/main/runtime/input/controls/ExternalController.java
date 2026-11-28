@@ -68,6 +68,14 @@ public class ExternalController {
   // Persisted in the .icp profile, like the other per-device settings.
   private boolean mergeJoyConEnabled = true;
 
+  // Whether this controller's own built-in gyro/IMU should drive the gyro-aim feature.
+  // Kept independent from the global phone/tablet gyro toggle; persisted in the .icp profile.
+  private boolean gyroEnabled = true;
+
+  // When true, this controller's gyro drives relative mouse movement (experimental) instead of the
+  // right stick. Per-device override of the global mouse-gyro mode; persisted in the .icp profile.
+  private boolean gyroMouseEnabled = false;
+
   // Per-device Steam Controller settings (persisted in the .icp profile).
   private int steamTrackpadMode = SteamControllerBackend.TRACKPAD_MOUSE_RIGHT;
   private final Binding[] steamPaddleBindings = new Binding[SteamControllerBackend.PADDLE_COUNT];
@@ -172,6 +180,8 @@ public class ExternalController {
     this.deadzoneLeft = source.deadzoneLeft;
     this.deadzoneRight = source.deadzoneRight;
     this.mergeJoyConEnabled = source.mergeJoyConEnabled;
+    this.gyroEnabled = source.gyroEnabled;
+    this.gyroMouseEnabled = source.gyroMouseEnabled;
     this.steamTrackpadMode = source.steamTrackpadMode;
     for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
       this.setSteamPaddleBinding(i, source.getSteamPaddleBinding(i));
@@ -261,6 +271,22 @@ public class ExternalController {
 
   public void setMergeJoyConEnabled(boolean mergeJoyConEnabled) {
     this.mergeJoyConEnabled = mergeJoyConEnabled;
+  }
+
+  public boolean isGyroEnabled() {
+    return gyroEnabled;
+  }
+
+  public void setGyroEnabled(boolean gyroEnabled) {
+    this.gyroEnabled = gyroEnabled;
+  }
+
+  public boolean isGyroMouseEnabled() {
+    return gyroMouseEnabled;
+  }
+
+  public void setGyroMouseEnabled(boolean gyroMouseEnabled) {
+    this.gyroMouseEnabled = gyroMouseEnabled;
   }
 
   public boolean isUseRealIdentity() { return useRealIdentity; }
@@ -404,6 +430,8 @@ public class ExternalController {
       controllerJSONObject.put("deadzoneLeft", Float.valueOf(this.deadzoneLeft));
       controllerJSONObject.put("deadzoneRight", Float.valueOf(this.deadzoneRight));
       controllerJSONObject.put("mergeJoyConEnabled", this.mergeJoyConEnabled);
+      controllerJSONObject.put("gyroEnabled", this.gyroEnabled);
+      controllerJSONObject.put("gyroMouseEnabled", this.gyroMouseEnabled);
       controllerJSONObject.put("steamTrackpadMode", this.steamTrackpadMode);
       JSONArray steamPaddleBindingsJSONArray = new JSONArray();
       for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {

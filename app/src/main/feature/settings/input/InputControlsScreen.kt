@@ -237,6 +237,9 @@ data class InputControllerCardState(
     val steamPaddleLabels: List<String> = emptyList(),
     val isJoyCon: Boolean = false,
     val mergeJoyConEnabled: Boolean = true,
+    val hasGyro: Boolean = false,
+    val gyroEnabled: Boolean = true,
+    val gyroMouseEnabled: Boolean = false,
 )
 
 data class InputControllerBindingState(
@@ -304,6 +307,8 @@ data class InputControlsScreenActions(
     val onControllerTriggerTypeChanged: (String, Int) -> Unit,
     val onControllerDeadzoneChanged: (String, Boolean, Int) -> Unit,
     val onControllerMergeJoyConChanged: (String, Boolean) -> Unit,
+    val onControllerGyroEnabledChanged: (String, Boolean) -> Unit,
+    val onControllerGyroMouseEnabledChanged: (String, Boolean) -> Unit,
     val onSteamTrackpadModeSelected: (String, Int) -> Unit,
     val onSteamPaddleClick: (String, Int) -> Unit,
 )
@@ -2947,6 +2952,78 @@ private fun ControllerSettingsDialog(
                         checked = state.mergeJoyConEnabled,
                         onCheckedChange = { enabled ->
                             actions.onControllerMergeJoyConChanged(state.controllerId, enabled)
+                        },
+                    )
+                }
+            }
+
+            if (state.hasGyro) {
+                Spacer(Modifier.height(InputItemGap))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(InputFieldCorner))
+                            .background(InputSubcard)
+                            .border(1.dp, InputOutline, RoundedCornerShape(InputFieldCorner))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.controller_gyro_enabled_title),
+                            color = InputTextPrimary,
+                            fontSize = InputPrimaryTextSize,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = stringResource(R.string.controller_gyro_enabled_summary),
+                            color = InputTextSecondary,
+                            fontSize = InputSecondaryTextSize,
+                            lineHeight = 14.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(InputCompactGap))
+                    AppSwitch(
+                        checked = state.gyroEnabled,
+                        onCheckedChange = { enabled ->
+                            actions.onControllerGyroEnabledChanged(state.controllerId, enabled)
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(InputItemGap))
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(InputFieldCorner))
+                            .background(InputSubcard)
+                            .border(1.dp, InputOutline, RoundedCornerShape(InputFieldCorner))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.controller_gyro_mouse_enabled_title),
+                            color = InputTextPrimary,
+                            fontSize = InputPrimaryTextSize,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = stringResource(R.string.controller_gyro_mouse_enabled_summary),
+                            color = InputTextSecondary,
+                            fontSize = InputSecondaryTextSize,
+                            lineHeight = 14.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(InputCompactGap))
+                    AppSwitch(
+                        checked = state.gyroMouseEnabled,
+                        onCheckedChange = { enabled ->
+                            actions.onControllerGyroMouseEnabledChanged(state.controllerId, enabled)
                         },
                     )
                 }
