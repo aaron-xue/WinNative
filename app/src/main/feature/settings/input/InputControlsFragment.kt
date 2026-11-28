@@ -42,6 +42,7 @@ import com.winlator.cmod.runtime.input.controls.GamepadIdentityStore
 import com.winlator.cmod.runtime.input.controls.GestureProfileManager
 import com.winlator.cmod.runtime.input.controls.InputControlsManager
 import com.winlator.cmod.runtime.input.controls.JoyCon
+import com.winlator.cmod.runtime.input.controls.JoyConPairResolver
 import com.winlator.cmod.runtime.input.ui.InputControlsView
 import com.winlator.cmod.runtime.input.ui.TouchGestureConfig
 import com.winlator.cmod.shared.ui.toast.WinToast
@@ -94,6 +95,8 @@ class InputControlsFragment : Fragment() {
     private var testTargetDeviceId: Int = Int.MIN_VALUE
     private val testController = ExternalController()
     private var testGuideDown = false
+    private var testMergedJoyConLeftId: Int = -1
+    private var testMergedJoyConRightId: Int = -1
 
     private var gyroSensorManager: SensorManager? = null
     private var gyroListener: SensorEventListener? = null
@@ -236,6 +239,9 @@ class InputControlsFragment : Fragment() {
                                 onControllerDeadzoneChanged = { controllerId, isLeftStick, percent ->
                                     setControllerDeadzone(controllerId, isLeftStick, percent)
                                 },
+                                onControllerMergeJoyConChanged = { controllerId, enabled ->
+                                    setControllerMergeJoyCon(controllerId, enabled)
+                                },
                                 onImportProfile = { promptImportProfile() },
                                 onExportProfile = ::exportProfile,
                                 onControllerExpandedToggle = ::toggleControllerExpanded,
@@ -250,7 +256,22 @@ class InputControlsFragment : Fragment() {
                                 onOpenControllerTest = { controllerId ->
                                     val controller = findVisibleController(controllerId)
                                     testControllerName = controller?.name
+                                    testMergedJoyConLeftId = -1
+                                    testMergedJoyConRightId = -1
+                                    if (controller != null && controller.id.startsWith(JoyConPairResolver.PAIR_ID_PREFIX)) {
+                                        val ids = JoyConPairResolver.deviceIdsForDescriptor(controller.id)
+                                        testMergedJoyConLeftId = ids?.getOrNull(0) ?: -1
+                                        testMergedJoyConRightId = ids?.getOrNull(1) ?: -1
+                                    }
                                     testTargetDeviceId = controller?.deviceId ?: Int.MIN_VALUE
+                                    testController.state.clear()
+                                    testGuideDown = false
+                                    if (controller != null && JoyConPairResolver.isMergedDeviceId(controller.deviceId)) {
+                                        testController.setDeviceId(controller.deviceId)
+                                        testController.id = controller.id
+                                        testController.name = controller.name
+                                        testController.triggerType = ExternalController.TRIGGER_IS_BUTTON
+                                    }
                                     ControllerTestBus.setTargetDevice(testTargetDeviceId)
                                     ControllerTestBus.onIdentify = Runnable { identifyController() }
                                     ControllerTestBus.onRumble = { motorIndex -> rumbleTest(motorIndex) }
@@ -305,6 +326,8 @@ class InputControlsFragment : Fragment() {
         showControllerTest = false
         testControllerName = null
         testTargetDeviceId = Int.MIN_VALUE
+        testMergedJoyConLeftId = -1
+        testMergedJoyConRightId = -1
         detachGyroPreview()
         stopControllerInputCapture()
         ControllerTestBus.setDialogOpen(false)
@@ -386,20 +409,23 @@ class InputControlsFragment : Fragment() {
         if (showControllerTest) {
             val device = event.device
             if (ExternalController.isGameController(device)) {
-                if (testTargetDeviceId != Int.MIN_VALUE && event.deviceId != testTargetDeviceId) return false
+                if (!testEventMatches(event.deviceId)) return false
+                val mergedTest = isTestingMergedJoyCon() && (event.deviceId == testMergedJoyConLeftId || event.deviceId == testMergedJoyConRightId)
                 if (event.repeatCount == 0) {
-                    prepareTestController(device)
+                    if (!mergedTest) {
+                        prepareTestController(device)
+                    }
                     if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                         testGuideDown = event.action == KeyEvent.ACTION_DOWN
                     }
                     testController.updateStateFromKeyEvent(event)
-                    ControllerTestBus.publish(testController, device, testGuideDown)
+                    ControllerTestBus.publish(testController, if (mergedTest) null else device, testGuideDown)
                 }
                 return true
             }
         }
         val controller = activeBindingController ?: return false
-        if (event.deviceId != controller.deviceId) return false
+        if (!eventMatchesController(controller, event.deviceId)) return false
         if (event.repeatCount != 0) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             onControllerButtonPressed(controller, event.keyCode)
@@ -412,16 +438,19 @@ class InputControlsFragment : Fragment() {
         if (showControllerTest) {
             val device = event.device
             if (ExternalController.isGameController(device)) {
-                if (testTargetDeviceId != Int.MIN_VALUE && event.deviceId != testTargetDeviceId) return false
-                prepareTestController(device)
+                if (!testEventMatches(event.deviceId)) return false
+                val mergedTest = isTestingMergedJoyCon() && (event.deviceId == testMergedJoyConLeftId || event.deviceId == testMergedJoyConRightId)
+                if (!mergedTest) {
+                    prepareTestController(device)
+                }
                 if (testController.updateStateFromMotionEvent(event)) {
-                    ControllerTestBus.publish(testController, device, testGuideDown)
+                    ControllerTestBus.publish(testController, if (mergedTest) null else device, testGuideDown)
                 }
                 return true
             }
         }
         val controller = activeBindingController ?: return false
-        if (event.deviceId != controller.deviceId) return false
+        if (!eventMatchesController(controller, event.deviceId)) return false
         if (!controller.updateStateFromMotionEvent(event)) return false
 
         val l2Pressed =
@@ -501,7 +530,7 @@ class InputControlsFragment : Fragment() {
                             controllerId = controller.id,
                             name = controller.name,
                             bindingCount = controller.controllerBindingCount,
-                            connected = steamPads.containsKey(controller.id) || controller.isConnected,
+                            connected = steamPads.containsKey(controller.id) || controller.isConnected || controller.id.startsWith(JoyConPairResolver.PAIR_ID_PREFIX),
                             expanded = profile != null && controller.id in expandedControllerIds,
                             showBindings = profile != null,
                             bindings =
@@ -526,6 +555,8 @@ class InputControlsFragment : Fragment() {
                                 (0 until SteamControllerBackend.PADDLE_COUNT).map { index ->
                                     controller.getSteamPaddleBinding(index).toString()
                                 },
+                            isJoyCon = isJoyConController(controller),
+                            mergeJoyConEnabled = controller.isMergeJoyConEnabled,
                         )
                     },
                 dialog = dialogState,
@@ -581,6 +612,18 @@ class InputControlsFragment : Fragment() {
         publishUiState()
     }
 
+    // Per-pad auto-merge toggle for Joy-Cons, persisted in the .icp profile. When either half of
+    // a pair has it disabled, WinHandler skips creating the merged virtual gamepad.
+    private fun setControllerMergeJoyCon(
+        controllerId: String,
+        enabled: Boolean,
+    ) {
+        val controller = findVisibleController(controllerId) ?: return
+        controller.setMergeJoyConEnabled(enabled)
+        persistControllerSettings(controller)
+        publishUiState()
+    }
+
     // Writes the controller's current trigger/Steam settings into the active .icp profile,
     // the same persistence path used by controller bindings.
     private fun persistControllerSettings(controller: ExternalController) {
@@ -623,6 +666,10 @@ class InputControlsFragment : Fragment() {
         val liveControllers = ExternalController.getControllers()
             .filterNot { steamPads.isNotEmpty() && android.view.InputDevice.getDevice(it.deviceId)?.vendorId == SteamControllerBackend.VALVE_VENDOR_ID }
             .plus(steamPads.values)
+            .toMutableList()
+        // Merged Joy-Con pads are virtual (no real InputDevice); expose one per connected pair so
+        // its bindings can be edited and tested like a regular controller.
+        liveControllers.addAll(JoyConPairResolver.mergedControllers())
         // Prefs still supply the base defaults (auto-detected trigger, legacy global Steam).
         liveControllers.forEach { controller -> controller.loadPreferences(activity) }
 
@@ -793,8 +840,37 @@ class InputControlsFragment : Fragment() {
         }
     }
 
+    // The test dialog is targeting a merged (virtual) Joy-Con pad rather than a physical device.
+    private fun isTestingMergedJoyCon(): Boolean =
+        testTargetDeviceId != Int.MIN_VALUE && JoyConPairResolver.isMergedDeviceId(testTargetDeviceId)
+
+    // Whether an input event belongs to the currently tested target. For merged pads the event is
+    // delivered by one of the two physical Joy-Cons, so both sides match the virtual target.
+    private fun testEventMatches(deviceId: Int): Boolean {
+        if (testTargetDeviceId == Int.MIN_VALUE) return true
+        if (deviceId == testTargetDeviceId) return true
+        return isTestingMergedJoyCon() &&
+            (deviceId == testMergedJoyConLeftId || deviceId == testMergedJoyConRightId)
+    }
+
+    // Whether an event device belongs to the controller being rebound. Merged Joy-Con pads accept
+    // events from either of their two physical Joy-Cons, so both sides match the virtual controller.
+    private fun eventMatchesController(controller: ExternalController, deviceId: Int): Boolean {
+        if (controller.deviceId == deviceId) return true
+        if (JoyConPairResolver.isMergedDeviceId(controller.deviceId)) {
+            val ids = JoyConPairResolver.deviceIdsForDescriptor(controller.id) ?: return false
+            return ids[0] == deviceId || ids[1] == deviceId
+        }
+        return false
+    }
+
     private fun publishTestControllerCapabilities() {
         if (testTargetDeviceId == Int.MIN_VALUE) return
+        if (JoyConPairResolver.isMergedDeviceId(testTargetDeviceId)) {
+            testController.state.clear()
+            ControllerTestBus.publish(testController, null, false)
+            return
+        }
         val device = android.view.InputDevice.getDevice(testTargetDeviceId) ?: return
         if (!ExternalController.isGameController(device)) return
         prepareTestController(device)
@@ -1549,6 +1625,14 @@ class InputControlsFragment : Fragment() {
     }
 
     private fun findVisibleController(controllerId: String): ExternalController? = visibleControllers.firstOrNull { it.id == controllerId }
+
+    // The merge toggle lives on the physical Joy-Con halves: each half decides whether it may be
+    // auto-merged, and a pair only merges when both halves still allow it. The virtual merged pad
+    // is the result of that decision, so it does not carry its own toggle.
+    private fun isJoyConController(controller: ExternalController): Boolean {
+        val device = android.view.InputDevice.getDevice(controller.deviceId) ?: return false
+        return JoyCon.side(device) != JoyCon.SIDE_NONE
+    }
 
     private fun findEditingBinding(
         controllerId: String,

@@ -64,6 +64,10 @@ public class ExternalController {
   private boolean invertRightY = false;
   private boolean useSquareDeadzoneLeft = false;
 
+  // Whether this Joy-Con is allowed to auto-merge with its other half into a virtual gamepad.
+  // Persisted in the .icp profile, like the other per-device settings.
+  private boolean mergeJoyConEnabled = true;
+
   // Per-device Steam Controller settings (persisted in the .icp profile).
   private int steamTrackpadMode = SteamControllerBackend.TRACKPAD_MOUSE_RIGHT;
   private final Binding[] steamPaddleBindings = new Binding[SteamControllerBackend.PADDLE_COUNT];
@@ -167,6 +171,7 @@ public class ExternalController {
     }
     this.deadzoneLeft = source.deadzoneLeft;
     this.deadzoneRight = source.deadzoneRight;
+    this.mergeJoyConEnabled = source.mergeJoyConEnabled;
     this.steamTrackpadMode = source.steamTrackpadMode;
     for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
       this.setSteamPaddleBinding(i, source.getSteamPaddleBinding(i));
@@ -181,6 +186,10 @@ public class ExternalController {
   /** True if the device reports an analog trigger axis; true (historical default) when uninspectable. */
   private boolean deviceHasAnalogTriggerAxis() {
     int id = getDeviceId();
+    // Merged Joy-Con pads are virtual and their ZL/ZR triggers are digital buttons, not analog axes.
+    if (JoyConPairResolver.isMergedDeviceId(id)) {
+      return false;
+    }
     InputDevice device = id >= 0 ? InputDevice.getDevice(id) : null;
     if (device == null) {
       return true;
@@ -244,6 +253,14 @@ public class ExternalController {
 
   public void setDeadzoneRight(float deadzone) {
     this.deadzoneRight = deadzone;
+  }
+
+  public boolean isMergeJoyConEnabled() {
+    return mergeJoyConEnabled;
+  }
+
+  public void setMergeJoyConEnabled(boolean mergeJoyConEnabled) {
+    this.mergeJoyConEnabled = mergeJoyConEnabled;
   }
 
   public boolean isUseRealIdentity() { return useRealIdentity; }
@@ -386,6 +403,7 @@ public class ExternalController {
       controllerJSONObject.put("triggerTypeExplicit", this.triggerTypeExplicit);
       controllerJSONObject.put("deadzoneLeft", Float.valueOf(this.deadzoneLeft));
       controllerJSONObject.put("deadzoneRight", Float.valueOf(this.deadzoneRight));
+      controllerJSONObject.put("mergeJoyConEnabled", this.mergeJoyConEnabled);
       controllerJSONObject.put("steamTrackpadMode", this.steamTrackpadMode);
       JSONArray steamPaddleBindingsJSONArray = new JSONArray();
       for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
@@ -413,6 +431,18 @@ public class ExternalController {
   }
 
   private void processJoystickInput(MotionEvent event, int historyPos) {
+    int joyConSide = JoyCon.side(event.getDevice());
+    if (joyConSide == JoyCon.SIDE_LEFT) {
+      this.state.thumbLX = getCenteredAxis(event, MotionEvent.AXIS_X, historyPos);
+      this.state.thumbLY = getCenteredAxis(event, MotionEvent.AXIS_Y, historyPos);
+      return;
+    }
+    if (joyConSide == JoyCon.SIDE_RIGHT) {
+      int[] axes = JoyCon.stickAxes(joyConSide, event.getDevice(), event.getSource());
+      this.state.thumbRX = getCenteredAxis(event, axes[0], historyPos);
+      this.state.thumbRY = getCenteredAxis(event, axes[1], historyPos);
+      return;
+    }
     boolean z = false;
     this.state.thumbLX = getCenteredAxis(event, 0, historyPos);
     this.state.thumbLY = getCenteredAxis(event, 1, historyPos);

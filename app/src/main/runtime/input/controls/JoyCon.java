@@ -2,6 +2,7 @@ package com.winlator.cmod.runtime.input.controls;
 
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 /**
  * Recognition and default button mapping for a single Nintendo Joy-Con.
@@ -58,6 +59,41 @@ public final class JoyCon {
       return SIDE_RIGHT;
     }
     return SIDE_NONE;
+  }
+
+  /**
+   * Returns whether a raw scan code is the SL/SR rail button on the given side. The rail buttons
+   * sit on the inner edge and are hidden once the two Joy-Cons are merged, so the merged gamepad
+   * must swallow them to avoid stray L1/R1/L2/R2 inputs.
+   */
+  public static boolean isRail(int side, int scanCode) {
+    if (side == SIDE_LEFT) {
+      return scanCode == BTN_TR || scanCode == BTN_TR2;
+    }
+    if (side == SIDE_RIGHT) {
+      return scanCode == BTN_TL || scanCode == BTN_TL2;
+    }
+    return false;
+  }
+
+  /**
+   * Returns the stick axes for the given side as {@code {xAxis, yAxis}}. The left Joy-Con always
+   * uses AXIS_X/AXIS_Y; the right Joy-Con prefers AXIS_RX/AXIS_RY and falls back to
+   * AXIS_Z/AXIS_RZ when the device does not expose the RX/RY ranges.
+   */
+  public static int[] stickAxes(int side, InputDevice device, int source) {
+    if (side == SIDE_LEFT) {
+      return new int[] {MotionEvent.AXIS_X, MotionEvent.AXIS_Y};
+    }
+    if (side == SIDE_RIGHT) {
+      if (device != null
+          && device.getMotionRange(MotionEvent.AXIS_RX, source) != null
+          && device.getMotionRange(MotionEvent.AXIS_RY, source) != null) {
+        return new int[] {MotionEvent.AXIS_RX, MotionEvent.AXIS_RY};
+      }
+      return new int[] {MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ};
+    }
+    return null;
   }
 
   public static int padKey(int side, int scanCode) {

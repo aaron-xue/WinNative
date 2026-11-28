@@ -25,6 +25,8 @@ import com.winlator.cmod.runtime.input.controls.ExternalController;
 import com.winlator.cmod.runtime.input.controls.FakeInputWriter;
 import com.winlator.cmod.runtime.input.controls.GamepadIdentityStore;
 import com.winlator.cmod.runtime.input.controls.GamepadState;
+import com.winlator.cmod.runtime.input.controls.JoyCon;
+import com.winlator.cmod.runtime.input.controls.JoyConPairResolver;
 import com.winlator.cmod.runtime.input.controls.SteamControllerBackend;
 import com.winlator.cmod.runtime.input.rumble.GamepadRumbleManager;
 import com.winlator.cmod.runtime.input.rumble.GcmRumbleMode;
@@ -70,6 +72,8 @@ public class WinHandler {
   private static final int GAMEPAD_SOURCE_VIRTUAL = 1;
   private static final int GAMEPAD_SOURCE_CONTROLLER = 2;
   private static final int OSC_DEVICE_ID = -1;
+  // Virtual device ids for merged Joy-Con pairs come from JoyConPairResolver. -1 is taken by the
+  // OSC gamepad, so merged pairs start at -2 and count down; one id is allocated per pair.
   private static final short SERVER_PORT = 7947;
   private static final long VIRTUAL_REBALANCE_AFTER_PHYSICAL_DISCONNECT_MS = 200;
   private static final long PHYSICAL_DISCONNECT_DEBOUNCE_MS = 400;
@@ -99,6 +103,11 @@ public class WinHandler {
   private ExecutorService receiveExecutor;
   private ExecutorService vibrationExecutor;
   private final Map<Integer, ExternalController> controllers = new HashMap();
+  // Joy-Con pairing state: pair descriptor -> merged virtual controller, and each physical
+  // Joy-Con deviceId -> the pair it belongs to (or null when it acts as a standalone pad).
+  private final Map<String, VirtualJoyConPair> joyConPairs = new HashMap<>();
+  private final Map<Integer, String> deviceToJoyConPair = new HashMap<>();
+  private int nextMergedDeviceId = JoyConPairResolver.MERGED_DEVICE_ID_BASE;
   private byte inputType = 4;
   private final List<Integer> gamepadClients = new CopyOnWriteArrayList();
   private FakeInputWriter[] writers = new FakeInputWriter[MAX_CONTROLLERS];
@@ -152,6 +161,7 @@ public class WinHandler {
         public void onInputDeviceAdded(int deviceId) {
           WinHandler.this.cancelPendingDeviceRelease(deviceId);
           WinHandler.this.assignConnectedDeviceIfPossible(deviceId, "hotplug");
+          WinHandler.this.tryPairJoyCon(deviceId);
         }
 
         @Override
@@ -893,10 +903,11 @@ public class WinHandler {
     }
     ControlsProfile profile = this.activity.getInputControlsView().getProfile();
     boolean sdlPad = this.sdlPads.containsKey(controller.getDeviceId());
+    boolean virtualPad = isMergedJoyConDeviceId(controller.getDeviceId());
     profileController =
         profile == null
             ? null
-            : (sdlPad
+            : (sdlPad || virtualPad
                 ? profile.getController(controller.getId())
                 : profile.getController(controller.getDeviceId()));
     if (profileController != null && profileController.getControllerBindingCount() > 0) {
@@ -1061,7 +1072,9 @@ public class WinHandler {
   }
 
   private int assignSlot(int deviceId) {
-    if (deviceId != OSC_DEVICE_ID && !this.sdlPads.containsKey(deviceId)) {
+    if (deviceId != OSC_DEVICE_ID
+        && !this.sdlPads.containsKey(deviceId)
+        && !isMergedJoyConDeviceId(deviceId)) {
       cancelPendingVirtualGamepadRebalance();
       android.view.InputDevice physicalDevice = android.view.InputDevice.getDevice(deviceId);
       if (!ExternalController.isGameController(physicalDevice)) {
@@ -1207,6 +1220,9 @@ public class WinHandler {
       releaseSlot(deviceId);
       return;
     }
+    // A physical Joy-Con leaving dissolves its merged pair immediately (the merged gamepad is a
+    // virtual device and must disappear at once); the standalone pad still goes through debounce.
+    dissolveJoyConPairIfNeeded(deviceId);
     // Debounce transient Android remove/add churn (Bluetooth flaps, sub-device
     // re-enumeration). A real unplug stays gone and is released after the delay;
     // a quick reconnect re-seats onto the same slot via descriptorToSlot before
@@ -1243,6 +1259,85 @@ public class WinHandler {
       this.inputHandler.removeCallbacks(pending);
     }
     pendingDeviceReleases.clear();
+  }
+
+  private static boolean isMergedJoyConDeviceId(int deviceId) {
+    return JoyConPairResolver.isMergedDeviceId(deviceId);
+  }
+
+  // Reads the per-pad auto-merge toggle from the active .icp profile. When absent the default
+  // remains true, matching the historical always-merge behavior.
+  private boolean isJoyConMergeEnabled(int deviceId) {
+    if (this.activity.getInputControlsView() == null) return true;
+    ControlsProfile profile = this.activity.getInputControlsView().getProfile();
+    if (profile == null) return true;
+    ExternalController controller = profile.getController(deviceId);
+    return controller == null || controller.isMergeJoyConEnabled();
+  }
+
+  // Attempts to pair a freshly connected Joy-Con with its other half. When both halves are present
+  // they keep their own standalone slots (for side-specific games) and additionally expose a merged
+  // virtual gamepad. The pair relationship is encoded in the virtual descriptor, so the same set
+  // always resolves to the same descriptor and needs no separate persistence. Auto-merge only
+  // happens when both halves still have their per-pad merge toggle enabled in the active profile.
+  private void tryPairJoyCon(int deviceId) {
+    android.view.InputDevice device = android.view.InputDevice.getDevice(deviceId);
+    int side = JoyCon.side(device);
+    if (side == JoyCon.SIDE_NONE || this.deviceToJoyConPair.containsKey(deviceId)) return;
+
+    android.view.InputDevice other = JoyConPairResolver.findPair(device);
+    if (other == null || this.deviceToJoyConPair.containsKey(other.getId())) return;
+
+    int leftId = side == JoyCon.SIDE_LEFT ? deviceId : other.getId();
+    int rightId = side == JoyCon.SIDE_LEFT ? other.getId() : deviceId;
+    if (!isJoyConMergeEnabled(leftId) || !isJoyConMergeEnabled(rightId)) {
+      Log.d(TAG, "Skipped Joy-Con auto-merge: merge disabled for " + leftId + " or " + rightId);
+      return;
+    }
+    String descriptor =
+        JoyConPairResolver.pairDescriptor(
+            android.view.InputDevice.getDevice(leftId),
+            android.view.InputDevice.getDevice(rightId));
+
+    int virtualDeviceId = this.nextMergedDeviceId--;
+    ExternalController merged = new ExternalController();
+    merged.setId(descriptor);
+    merged.setName("Joy-Con (L+R)");
+    merged.setDeviceId(virtualDeviceId);
+    merged.setContext(this.activity);
+
+    VirtualJoyConPair pair =
+        new VirtualJoyConPair(descriptor, leftId, rightId, virtualDeviceId, merged);
+    this.joyConPairs.put(descriptor, pair);
+    this.deviceToJoyConPair.put(leftId, descriptor);
+    this.deviceToJoyConPair.put(rightId, descriptor);
+    this.controllers.put(virtualDeviceId, merged);
+
+    int slot = assignSlot(virtualDeviceId);
+    Log.d(
+        TAG,
+        "Merged Joy-Con pair "
+            + descriptor
+            + " into virtual device "
+            + virtualDeviceId
+            + (slot >= 0 ? " slot " + slot : " (no free slot)"));
+  }
+
+  // A physical Joy-Con disconnecting tears down the merged virtual gamepad immediately.
+  private void dissolveJoyConPairIfNeeded(int deviceId) {
+    String pairDescriptor = this.deviceToJoyConPair.remove(deviceId);
+    if (pairDescriptor == null) return;
+    VirtualJoyConPair pair = this.joyConPairs.remove(pairDescriptor);
+    if (pair == null) return;
+
+    int otherId = pair.leftDeviceId == deviceId ? pair.rightDeviceId : pair.leftDeviceId;
+    this.deviceToJoyConPair.remove(otherId);
+
+    pair.merged.state.clear();
+    pair.merged.remappedState.clear();
+    this.controllers.remove(pair.virtualDeviceId);
+    releaseSlot(pair.virtualDeviceId);
+    Log.d(TAG, "Dissolved Joy-Con pair " + pairDescriptor);
   }
 
   public void setXInputDisabled(boolean disabled) {
@@ -1641,9 +1736,15 @@ public class WinHandler {
   // paddle bindings) onto the live controller. Runs on every lookup so edits and profile switches
   // take effect on the next input event.
   private void applyProfileConfigToController(ExternalController controller) {
+    // initializeController() runs early in XServerDisplayActivity.onCreate, before the
+    // InputControlsView overlay exists; skip profile application until it is available.
+    if (this.activity.getInputControlsView() == null) return;
     ControlsProfile profile = this.activity.getInputControlsView().getProfile();
     if (profile == null) return;
-    ExternalController profileController = profile.getController(controller.getDeviceId());
+    ExternalController profileController =
+        isMergedJoyConDeviceId(controller.getDeviceId())
+            ? profile.getController(controller.getId())
+            : profile.getController(controller.getDeviceId());
     if (profileController != null) {
       controller.applyProfileConfig(profileController);
     }
@@ -1657,6 +1758,17 @@ public class WinHandler {
     if (controller != null && (handled = controller.updateStateFromMotionEvent(event))) {
       this.currentController = controller;
       sendGamepadState(controller);
+    }
+    // Fan the same motion event out to the merged pair gamepad when this Joy-Con is half of one.
+    // processJoystickInput() routes the stick by Joy-Con side: left -> thumbL, right -> thumbR.
+    String pairDescriptor = this.deviceToJoyConPair.get(deviceId);
+    if (pairDescriptor != null) {
+      VirtualJoyConPair pair = this.joyConPairs.get(pairDescriptor);
+      if (pair != null && pair.merged.updateStateFromMotionEvent(event)) {
+        this.currentController = pair.merged;
+        sendGamepadState(pair.merged);
+        handled = true;
+      }
     }
     return handled;
   }
@@ -1679,6 +1791,22 @@ public class WinHandler {
       if (handled) {
         this.currentController = controller;
         sendGamepadState(controller);
+      }
+    }
+    // Fan out to the merged pair gamepad. SL/SR rail buttons sit on the inner edge and are hidden
+    // once merged, so the merged gamepad swallows them to avoid stray L1/R1/L2/R2 presses.
+    String pairDescriptor = this.deviceToJoyConPair.get(deviceId);
+    if (pairDescriptor != null) {
+      VirtualJoyConPair pair = this.joyConPairs.get(pairDescriptor);
+      if (pair != null && !JoyCon.isRail(JoyCon.side(event.getDevice()), event.getScanCode())) {
+        int action = event.getAction();
+        if (action == 0 || action == 1) {
+          if (pair.merged.updateStateFromKeyEvent(event)) {
+            this.currentController = pair.merged;
+            sendGamepadState(pair.merged);
+            handled = true;
+          }
+        }
       }
     }
     return handled;
@@ -2123,7 +2251,11 @@ public class WinHandler {
     }
     ExternalController profileController;
     if (profile != null
-        && (profileController = profile.getController(controller.getDeviceId())) != null
+        && (profileController =
+                isMergedJoyConDeviceId(controller.getDeviceId())
+                    ? profile.getController(controller.getId())
+                    : profile.getController(controller.getDeviceId()))
+            != null
         && profileController.getControllerBindingCount() > 0) {
       return controller.remappedState;
     }
@@ -2339,5 +2471,28 @@ public class WinHandler {
     }
     Executors.newSingleThreadScheduledExecutor()
         .schedule(() -> exec(command), delaySeconds, TimeUnit.SECONDS);
+  }
+
+  // A merged Joy-Con set: the two physical halves plus the virtual merged gamepad that fans out
+  // their events. The merged gamepad has no real InputDevice; its id/descriptor are synthetic.
+  private static class VirtualJoyConPair {
+    final String descriptor;
+    final int leftDeviceId;
+    final int rightDeviceId;
+    final int virtualDeviceId;
+    final ExternalController merged;
+
+    VirtualJoyConPair(
+        String descriptor,
+        int leftDeviceId,
+        int rightDeviceId,
+        int virtualDeviceId,
+        ExternalController merged) {
+      this.descriptor = descriptor;
+      this.leftDeviceId = leftDeviceId;
+      this.rightDeviceId = rightDeviceId;
+      this.virtualDeviceId = virtualDeviceId;
+      this.merged = merged;
+    }
   }
 }

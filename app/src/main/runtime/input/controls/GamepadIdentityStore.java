@@ -132,6 +132,11 @@ public final class GamepadIdentityStore {
     }
 
     InputDevice device = InputDevice.getDevice(controller.getDeviceId());
+    if (device == null) {
+      // Virtual devices (OSC gamepad, merged Joy-Con) have no real InputDevice; keep the default.
+      clearSlotLocked(slot);
+      return;
+    }
     String name = sanitizeName(device.getName());
     String vendor = formatId(device.getVendorId());
     String product = formatId(device.getProductId());

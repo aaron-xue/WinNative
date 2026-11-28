@@ -1275,6 +1275,9 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="input_controls_report_real_identity_title">Use Real Identity</string>
     <string name="input_controls_report_real_identity_summary">Send this device\'s own name and IDs to games instead of spoofing an Xbox 360 controller.</string>
 
+    <string name="joycon_merge_enabled_title">Merge Joy-Con Pair</string>
+    <string name="joycon_merge_enabled_summary">Only when both halves enable this option and belong to the same Joy-Con set (matching MAC) are they automatically merged into a single virtual gamepad.</string>
+
     <!-- Session > Gyroscope -->
     <string name="session_gyroscope_title">Gyroscope</string>
     <string name="session_gyroscope_calibrate">Calibrate Gyroscope</string>

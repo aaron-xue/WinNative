@@ -844,6 +844,9 @@
     <string name="input_controls_report_real_identity_title">使用真实身份</string>
     <string name="input_controls_report_real_identity_summary">向游戏发送本设备自身的名称和 ID，而不是伪装成 Xbox 360 手柄。</string>
 
+    <string name="joycon_merge_enabled_title">合并 Joy-Con 手柄</string>
+    <string name="joycon_merge_enabled_summary">仅当左右两半都开启此选项、且属于同一套 Joy-Con（MAC 相同）时，才会自动合并为一个虚拟手柄。</string>
+
     <string name="session_gyroscope_title">陀螺仪</string>
     <string name="session_gyroscope_calibrate">校准陀螺仪</string>
     <string name="session_gyroscope_enable_right_stick">启用右摇杆陀螺仪运动</string>
