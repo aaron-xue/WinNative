@@ -41,6 +41,7 @@ import com.winlator.cmod.runtime.input.controls.ExternalControllerBinding
 import com.winlator.cmod.runtime.input.controls.GamepadIdentityStore
 import com.winlator.cmod.runtime.input.controls.GestureProfileManager
 import com.winlator.cmod.runtime.input.controls.InputControlsManager
+import com.winlator.cmod.runtime.input.controls.JoyCon
 import com.winlator.cmod.runtime.input.ui.InputControlsView
 import com.winlator.cmod.runtime.input.ui.TouchGestureConfig
 import com.winlator.cmod.shared.ui.toast.WinToast
@@ -379,6 +380,8 @@ class InputControlsFragment : Fragment() {
     }
 
     fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val normalized = JoyCon.normalize(event)
+        if (normalized !== event) return dispatchKeyEvent(normalized)
         if (steamPads.isNotEmpty() && event.device?.vendorId == SteamControllerBackend.VALVE_VENDOR_ID) return true
         if (showControllerTest) {
             val device = event.device
