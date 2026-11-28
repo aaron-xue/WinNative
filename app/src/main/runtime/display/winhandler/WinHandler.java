@@ -2220,7 +2220,11 @@ public class WinHandler {
     if (gyroSettings.invertX) rawGyroX = -rawGyroX;
     if (gyroSettings.invertY) rawGyroY = -rawGyroY;
 
-    float mouseScale = getFloatPreference("gyro_mouse_scale", 50.0f);
+    // External controllers use their own per-pad mouse scale; phone/tablet gyro keeps the global one.
+    float mouseScale =
+        controllerSource && this.currentController != null
+            ? this.currentController.getGyroMouseScale()
+            : getFloatPreference("gyro_mouse_scale", 50.0f);
     float scaledGyroX = gyroSettings.sensitivityX * rawGyroX;
     float scaledGyroY = gyroSettings.sensitivityY * rawGyroY;
 

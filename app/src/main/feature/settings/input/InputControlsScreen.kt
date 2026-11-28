@@ -240,6 +240,7 @@ data class InputControllerCardState(
     val hasGyro: Boolean = false,
     val gyroEnabled: Boolean = true,
     val gyroMouseEnabled: Boolean = false,
+    val gyroMouseScale: Int = 50,
 )
 
 data class InputControllerBindingState(
@@ -309,6 +310,7 @@ data class InputControlsScreenActions(
     val onControllerMergeJoyConChanged: (String, Boolean) -> Unit,
     val onControllerGyroEnabledChanged: (String, Boolean) -> Unit,
     val onControllerGyroMouseEnabledChanged: (String, Boolean) -> Unit,
+    val onControllerGyroMouseScaleChanged: (String, Int) -> Unit,
     val onSteamTrackpadModeSelected: (String, Int) -> Unit,
     val onSteamPaddleClick: (String, Int) -> Unit,
 )
@@ -3024,6 +3026,22 @@ private fun ControllerSettingsDialog(
                         checked = state.gyroMouseEnabled,
                         onCheckedChange = { enabled ->
                             actions.onControllerGyroMouseEnabledChanged(state.controllerId, enabled)
+                        },
+                    )
+                }
+
+                if (state.gyroMouseEnabled) {
+                    Spacer(Modifier.height(InputCompactGap))
+                    SliderField(
+                        label = stringResource(R.string.session_gyroscope_mouse_sensitivity_format, state.gyroMouseScale),
+                        value = state.gyroMouseScale.toFloat(),
+                        valueRange = 0f..200f,
+                        steps = 199,
+                        onValueChange = {
+                            actions.onControllerGyroMouseScaleChanged(
+                                state.controllerId,
+                                it.roundToInt().coerceIn(0, 200),
+                            )
                         },
                     )
                 }

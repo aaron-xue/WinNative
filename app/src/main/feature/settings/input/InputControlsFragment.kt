@@ -248,6 +248,9 @@ class InputControlsFragment : Fragment() {
                                 onControllerGyroMouseEnabledChanged = { controllerId, enabled ->
                                     setControllerGyroMouseEnabled(controllerId, enabled)
                                 },
+                                onControllerGyroMouseScaleChanged = { controllerId, value ->
+                                    setControllerGyroMouseScale(controllerId, value)
+                                },
                                 onImportProfile = { promptImportProfile() },
                                 onExportProfile = ::exportProfile,
                                 onControllerExpandedToggle = ::toggleControllerExpanded,
@@ -566,6 +569,7 @@ class InputControlsFragment : Fragment() {
                             hasGyro = controllerHasGyro(controller),
                             gyroEnabled = controller.isGyroEnabled,
                             gyroMouseEnabled = controller.isGyroMouseEnabled,
+                            gyroMouseScale = controller.getGyroMouseScale(),
                         )
                     },
                 dialog = dialogState,
@@ -653,6 +657,18 @@ class InputControlsFragment : Fragment() {
     ) {
         val controller = findVisibleController(controllerId) ?: return
         controller.setGyroMouseEnabled(enabled)
+        persistControllerSettings(controller)
+        publishUiState()
+    }
+
+    // Per-pad mouse scale for the experimental mouse-movement mode. Kept separate from the global
+    // phone/tablet mouse scale so each controller tunes its own cursor speed.
+    private fun setControllerGyroMouseScale(
+        controllerId: String,
+        value: Int,
+    ) {
+        val controller = findVisibleController(controllerId) ?: return
+        controller.setGyroMouseScale(value)
         persistControllerSettings(controller)
         publishUiState()
     }

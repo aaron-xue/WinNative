@@ -76,6 +76,10 @@ public class ExternalController {
   // right stick. Per-device override of the global mouse-gyro mode; persisted in the .icp profile.
   private boolean gyroMouseEnabled = false;
 
+  // Per-device mouse scale (percent) used only when gyroMouseEnabled drives relative mouse movement.
+  // Independent from the global phone/tablet mouse scale; persisted in the .icp profile.
+  private int gyroMouseScale = 50;
+
   // Per-device Steam Controller settings (persisted in the .icp profile).
   private int steamTrackpadMode = SteamControllerBackend.TRACKPAD_MOUSE_RIGHT;
   private final Binding[] steamPaddleBindings = new Binding[SteamControllerBackend.PADDLE_COUNT];
@@ -182,6 +186,7 @@ public class ExternalController {
     this.mergeJoyConEnabled = source.mergeJoyConEnabled;
     this.gyroEnabled = source.gyroEnabled;
     this.gyroMouseEnabled = source.gyroMouseEnabled;
+    this.gyroMouseScale = source.gyroMouseScale;
     this.steamTrackpadMode = source.steamTrackpadMode;
     for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
       this.setSteamPaddleBinding(i, source.getSteamPaddleBinding(i));
@@ -287,6 +292,14 @@ public class ExternalController {
 
   public void setGyroMouseEnabled(boolean gyroMouseEnabled) {
     this.gyroMouseEnabled = gyroMouseEnabled;
+  }
+
+  public int getGyroMouseScale() {
+    return gyroMouseScale;
+  }
+
+  public void setGyroMouseScale(int gyroMouseScale) {
+    this.gyroMouseScale = gyroMouseScale;
   }
 
   public boolean isUseRealIdentity() { return useRealIdentity; }
@@ -432,6 +445,7 @@ public class ExternalController {
       controllerJSONObject.put("mergeJoyConEnabled", this.mergeJoyConEnabled);
       controllerJSONObject.put("gyroEnabled", this.gyroEnabled);
       controllerJSONObject.put("gyroMouseEnabled", this.gyroMouseEnabled);
+      controllerJSONObject.put("gyroMouseScale", this.gyroMouseScale);
       controllerJSONObject.put("steamTrackpadMode", this.steamTrackpadMode);
       JSONArray steamPaddleBindingsJSONArray = new JSONArray();
       for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
