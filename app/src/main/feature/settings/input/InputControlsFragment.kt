@@ -544,7 +544,7 @@ class InputControlsFragment : Fragment() {
                             controllerId = controller.id,
                             name = controller.name,
                             bindingCount = controller.controllerBindingCount,
-                            connected = steamPads.containsKey(controller.id) || controller.isConnected || controller.id.startsWith(JoyConPairResolver.PAIR_ID_PREFIX),
+                            connected = steamPads.containsKey(controller.id) || controller.isConnected || isMergedJoyConConnected(controller),
                             expanded = profile != null && controller.id in expandedControllerIds,
                             showBindings = profile != null,
                             bindings =
@@ -1714,6 +1714,24 @@ class InputControlsFragment : Fragment() {
     private fun isJoyConController(controller: ExternalController): Boolean {
         val device = android.view.InputDevice.getDevice(controller.deviceId) ?: return false
         return JoyCon.side(device) != JoyCon.SIDE_NONE
+    }
+
+    // A merged Joy-Con is only "connected" while both physical halves are still online AND both
+    // halves still allow auto-merge in the active profile. Once either half disconnects, or its
+    // merge toggle is turned off, the virtual pad must no longer read as connected.
+    private fun isMergedJoyConConnected(controller: ExternalController): Boolean {
+        if (!controller.id.startsWith(JoyConPairResolver.PAIR_ID_PREFIX)) return false
+        val ids = JoyConPairResolver.deviceIdsForDescriptor(controller.id) ?: return false
+        if (android.view.InputDevice.getDevice(ids[0]) == null ||
+            android.view.InputDevice.getDevice(ids[1]) == null
+        ) return false
+        val profile = currentProfile ?: return true
+        val left = profile.getController(ids[0])
+        val right = profile.getController(ids[1])
+        if ((left != null && !left.isMergeJoyConEnabled) ||
+            (right != null && !right.isMergeJoyConEnabled)
+        ) return false
+        return true
     }
 
     // Whether a per-controller gyro switch should be shown. A merged Joy-Con is virtual but still
