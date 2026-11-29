@@ -1567,6 +1567,7 @@ Installed path:
     <string name="setup_wizard_step_format">Step %1$d of %2$d</string>
     <string name="setup_wizard_allow_file_access">Allow all file access</string>
     <string name="setup_wizard_install_system_files">Install System Files</string>
+    <string name="setup_wizard_shizuku">Grant Shizuku</string>
     <string name="setup_wizard_recommended_components_description">Recommended Components downloads and installs the supported DXVK, VKD3D, FEX, Box64, and Wowbox64 packages automatically.</string>
     <string name="setup_wizard_each_button_downloads_description">Each button downloads the package, installs it, and creates its default container automatically.</string>
     <string name="setup_wizard_recommended_x86_64">Recommended x86-64</string>
@@ -1586,6 +1587,8 @@ Installed path:
     <string name="setup_wizard_grant">Grant</string>
     <string name="setup_wizard_denied">Denied</string>
     <string name="setup_wizard_allow">Allow</string>
+    <string name="setup_wizard_install">Install</string>
+    <string name="setup_wizard_open">Open</string>
     <string name="setup_wizard_installing">Installing</string>
     <string name="setup_wizard_install_failed_reason">Install failed: %1$s</string>
     <string name="setup_wizard_install_failed_detail">%1$s - %2$s</string>
@@ -3685,6 +3688,12 @@ Installed path:
     <string name="controller_test_vibration_redirect">Local vibration redirection</string>
     <string name="controller_test_vibration_redirect_on">On</string>
     <string name="controller_test_vibration_redirect_off">Off</string>
+    <string name="controller_test_vibration_shizuku">Shizuku authorization</string>
+    <string name="controller_test_vibration_shizuku_authorize">Authorize</string>
+    <string name="controller_test_vibration_shizuku_granted">Granted</string>
+    <string name="controller_test_vibration_shizuku_not_granted">Not granted</string>
+    <string name="controller_test_vibration_shizuku_not_running">Not running</string>
+    <string name="controller_test_vibration_shizuku_not_installed">Not installed</string>
     <string name="controller_test_vibration_test_title">Vibration test</string>
     <string name="controller_test_vibration_test_all">Test all motors</string>
     <string name="controller_test_vibration_test_motor">Motor %1$d</string>

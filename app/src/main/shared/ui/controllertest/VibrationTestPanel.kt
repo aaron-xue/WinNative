@@ -19,6 +19,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,9 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.winlator.cmod.R
+import com.winlator.cmod.runtime.input.controls.joycon.ShizukuManager
 import com.winlator.cmod.shared.theme.WinNativeAccent
 import com.winlator.cmod.shared.theme.WinNativeTextPrimary
 import com.winlator.cmod.shared.theme.WinNativeTextSecondary
+import kotlinx.coroutines.delay
 
 private val VibrationLive = Color(0xFF57C777)
 
@@ -43,6 +48,24 @@ fun VibrationTestPanel(
     val supported = snapshot?.hasVibrator
     val motorCount = snapshot?.vibratorCount ?: 0
     val canTest = supported == true && motorCount > 0
+
+    val shizukuStatus by ControllerTestBus.shizukuStatus.collectAsState()
+    val shizukuGranted = shizukuStatus == ShizukuManager.Status.GRANTED
+    val shizukuStatusText =
+        when (shizukuStatus) {
+            ShizukuManager.Status.GRANTED -> stringResource(R.string.controller_test_vibration_shizuku_granted)
+            ShizukuManager.Status.NOT_GRANTED -> stringResource(R.string.controller_test_vibration_shizuku_not_granted)
+            ShizukuManager.Status.NOT_RUNNING -> stringResource(R.string.controller_test_vibration_shizuku_not_running)
+            ShizukuManager.Status.NOT_INSTALLED -> stringResource(R.string.controller_test_vibration_shizuku_not_installed)
+        }
+
+    LaunchedEffect(Unit) {
+        ControllerTestBus.refreshShizukuStatus()
+        while (ControllerTestBus.shizukuStatus.value != ShizukuManager.Status.GRANTED) {
+            delay(800)
+            ControllerTestBus.refreshShizukuStatus()
+        }
+    }
 
     Row(
         modifier
@@ -92,6 +115,23 @@ fun VibrationTestPanel(
                     },
                 status = if (vibrationRedirectEnabled) VibrationLive else WinNativeTextSecondary,
             )
+            TestMenuDivider()
+            VibrationInfoRow(
+                label = stringResource(R.string.controller_test_vibration_shizuku),
+                value = shizukuStatusText,
+                status = if (shizukuGranted) VibrationLive else WinNativeTextSecondary,
+            )
+            if (!shizukuGranted) {
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = { ControllerTestBus.requestShizukuPermission() },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = WinNativeAccent),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.controller_test_vibration_shizuku_authorize), fontSize = 12.sp)
+                }
+            }
         }
 
         Column(

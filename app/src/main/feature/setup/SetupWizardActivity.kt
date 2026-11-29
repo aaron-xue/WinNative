@@ -136,6 +136,7 @@ import com.winlator.cmod.shared.android.DirectoryPickerDialog
 import com.winlator.cmod.shared.ui.dialog.ContentDialog
 import com.winlator.cmod.runtime.display.environment.ImageFs
 import com.winlator.cmod.runtime.display.environment.ImageFsInstaller
+import com.winlator.cmod.runtime.input.controls.joycon.ShizukuManager
 import com.winlator.cmod.runtime.wine.WineInfo
 import com.winlator.cmod.shared.ui.toast.WinToast
 import com.winlator.cmod.shared.android.FixedFontScaleFragmentActivity
@@ -561,6 +562,7 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
     private val notifGranted = mutableStateOf(false)
     private val notifDenied = mutableStateOf(false)
     private val backgroundSessionEnabled = mutableStateOf(false)
+    private val shizukuStatus = mutableStateOf(ShizukuManager.Status.NOT_RUNNING)
 
     private val pageIndex = mutableIntStateOf(0)
     private val navRegion = mutableIntStateOf(REGION_CONTENT)
@@ -979,6 +981,7 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
     }
 
     private fun refreshWizardState() {
+        shizukuStatus.value = ShizukuManager.status(this)
         val imageFs = ImageFs.find(this)
         imageFsDone.value = imageFs.isUpToDate
 
@@ -1080,6 +1083,22 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             intent.data = Uri.parse("package:$packageName")
             startActivity(intent)
+        }
+    }
+
+    private fun requestShizuku() {
+        when (ShizukuManager.status(this)) {
+            ShizukuManager.Status.NOT_INSTALLED -> openShizukuDownload()
+            ShizukuManager.Status.NOT_RUNNING -> ShizukuManager.openManager(this)
+            ShizukuManager.Status.NOT_GRANTED -> ShizukuManager.requestPermission(ShizukuManager.REQUEST_CODE)
+            ShizukuManager.Status.GRANTED -> shizukuStatus.value = ShizukuManager.Status.GRANTED
+        }
+    }
+
+    private fun openShizukuDownload() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/")))
+        } catch (_: Exception) {
         }
     }
 
@@ -2540,7 +2559,7 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
 
         LaunchedEffect(isCompact) {
             setTabCount(0)
-            setContentLayout(3, if (isCompact) 1 else 3)
+            setContentLayout(4, if (isCompact) 1 else 2)
         }
         val lastActivate = remember { mutableStateOf(activate) }
         LaunchedEffect(activate) {
@@ -2551,6 +2570,7 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
                 0 -> requestFileAccess()
                 1 -> requestNotifications()
                 2 -> if (!imageFsInstalling.value) installImageFs()
+                3 -> requestShizuku()
             }
         }
 
@@ -2599,6 +2619,23 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
                 progress = if (imageFsInstalling.value) imageFsProgress.intValue / 100f else null,
             )
         }
+        val shizukuCard: @Composable (Modifier) -> Unit = { mod ->
+            WizardActionCard(
+                modifier = mod,
+                title = stringResource(R.string.setup_wizard_shizuku),
+                subtitle = stringResource(R.string.common_ui_optional),
+                completed = shizukuStatus.value == ShizukuManager.Status.GRANTED,
+                buttonLabel =
+                    when (shizukuStatus.value) {
+                        ShizukuManager.Status.GRANTED -> stringResource(R.string.setup_wizard_granted)
+                        ShizukuManager.Status.NOT_INSTALLED -> stringResource(R.string.setup_wizard_install)
+                        ShizukuManager.Status.NOT_RUNNING -> stringResource(R.string.setup_wizard_open)
+                        ShizukuManager.Status.NOT_GRANTED -> stringResource(R.string.setup_wizard_grant)
+                    },
+                highlighted = controller && region == REGION_CONTENT && navIdx == 3,
+                onClick = { setNav(REGION_CONTENT, 3); requestShizuku() },
+            )
+        }
 
         if (isCompact) {
             Column(
@@ -2611,16 +2648,27 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
                 fileAccessCard(Modifier.fillMaxWidth())
                 notifCard(Modifier.fillMaxWidth())
                 systemCard(Modifier.fillMaxWidth())
+                shizukuCard(Modifier.fillMaxWidth())
             }
         } else {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                fileAccessCard(Modifier.weight(1f))
-                notifCard(Modifier.weight(1f))
-                systemCard(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    fileAccessCard(Modifier.weight(1f))
+                    notifCard(Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    systemCard(Modifier.weight(1f))
+                    shizukuCard(Modifier.weight(1f))
+                }
             }
         }
     }

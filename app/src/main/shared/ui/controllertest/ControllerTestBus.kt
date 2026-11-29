@@ -55,6 +55,9 @@ object ControllerTestBus {
     private val _vibrationRedirectEnabled = MutableStateFlow(true)
     val vibrationRedirectEnabled: StateFlow<Boolean> = _vibrationRedirectEnabled
 
+    private val _shizukuStatus = MutableStateFlow(ShizukuManager.Status.NOT_RUNNING)
+    val shizukuStatus: StateFlow<ShizukuManager.Status> = _shizukuStatus
+
     @Volatile
     private var active: Boolean = false
 
@@ -101,6 +104,35 @@ object ControllerTestBus {
     @JvmStatic
     fun setVibrationRedirectEnabled(value: Boolean) {
         _vibrationRedirectEnabled.value = value
+    }
+
+    @JvmStatic
+    fun refreshShizukuStatus() {
+        _shizukuStatus.value = ShizukuManager.status(PluviaApp.instance)
+    }
+
+    @JvmStatic
+    fun requestShizukuPermission() {
+        when (ShizukuManager.status(PluviaApp.instance)) {
+            ShizukuManager.Status.NOT_GRANTED -> ShizukuManager.requestPermission(ShizukuManager.REQUEST_CODE)
+            ShizukuManager.Status.NOT_RUNNING -> ShizukuManager.openManager(PluviaApp.instance)
+            ShizukuManager.Status.NOT_INSTALLED -> openShizukuDownload()
+            ShizukuManager.Status.GRANTED -> Unit
+        }
+        refreshShizukuStatus()
+    }
+
+    private fun openShizukuDownload() {
+        try {
+            val intent =
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://shizuku.rikka.app/"),
+                )
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            PluviaApp.instance.startActivity(intent)
+        } catch (_: Exception) {
+        }
     }
 
     @JvmStatic

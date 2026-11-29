@@ -1076,6 +1076,7 @@
     <string name="setup_wizard_step_format">第 %1$d 步，共 %2$d 步</string>
     <string name="setup_wizard_allow_file_access">允许所有文件访问</string>
     <string name="setup_wizard_install_system_files">安装系统文件</string>
+    <string name="setup_wizard_shizuku">授权 Shizuku</string>
     <string name="setup_wizard_recommended_components_description">推荐组件会自动下载并安装受支持的 DXVK、VKD3D、FEX、Box64 和 Wowbox64 包。</string>
     <string name="setup_wizard_each_button_downloads_description">每个按钮会下载包、安装它并自动创建其默认容器。</string>
     <string name="setup_wizard_recommended_x86_64">推荐 x86-64</string>
@@ -1090,6 +1091,8 @@
     <string name="setup_wizard_grant">授予</string>
     <string name="setup_wizard_denied">已拒绝</string>
     <string name="setup_wizard_allow">允许</string>
+    <string name="setup_wizard_install">安装</string>
+    <string name="setup_wizard_open">打开</string>
     <string name="setup_wizard_installing">正在安装</string>
     <string name="setup_wizard_install_failed_reason">安装失败：%1$s</string>
     <string name="setup_wizard_install_failed_detail">%1$s - %2$s</string>
@@ -3534,6 +3537,12 @@
     <string name="controller_test_vibration_redirect">本机振动重定向</string>
     <string name="controller_test_vibration_redirect_on">开启</string>
     <string name="controller_test_vibration_redirect_off">关闭</string>
+    <string name="controller_test_vibration_shizuku">Shizuku 授权</string>
+    <string name="controller_test_vibration_shizuku_authorize">授权</string>
+    <string name="controller_test_vibration_shizuku_granted">已授权</string>
+    <string name="controller_test_vibration_shizuku_not_granted">未授权</string>
+    <string name="controller_test_vibration_shizuku_not_running">未运行</string>
+    <string name="controller_test_vibration_shizuku_not_installed">未安装</string>
     <string name="controller_test_vibration_test_title">振动测试</string>
     <string name="controller_test_vibration_test_all">测试全部马达</string>
     <string name="controller_test_vibration_test_motor">马达 %1$d</string>
