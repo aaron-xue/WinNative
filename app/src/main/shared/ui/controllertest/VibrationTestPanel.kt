@@ -119,12 +119,21 @@ fun VibrationTestPanel(
             if (canTest) {
                 Spacer(Modifier.height(8.dp))
                 for (i in 0 until motorCount) {
+                    val label =
+                        if (snapshot?.isJoyCon == true && motorCount == 2) {
+                            stringResource(
+                                if (i == 0) R.string.controller_test_vibration_test_left
+                                else R.string.controller_test_vibration_test_right,
+                            )
+                        } else {
+                            stringResource(R.string.controller_test_vibration_test_motor, i + 1)
+                        }
                     OutlinedButton(
                         onClick = { ControllerTestBus.onRumble?.invoke(i) },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(stringResource(R.string.controller_test_vibration_test_motor, i + 1), fontSize = 12.sp)
+                        Text(label, fontSize = 12.sp)
                     }
                     if (i != motorCount - 1) {
                         Spacer(Modifier.height(8.dp))

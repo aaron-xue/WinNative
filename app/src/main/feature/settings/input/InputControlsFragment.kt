@@ -428,7 +428,8 @@ class InputControlsFragment : Fragment() {
                         testGuideDown = event.action == KeyEvent.ACTION_DOWN
                     }
                     testController.updateStateFromKeyEvent(event)
-                    ControllerTestBus.publish(testController, if (mergedTest) null else device, testGuideDown)
+                    if (mergedTest) publishMergedTestController(testGuideDown, clearState = false)
+                    else ControllerTestBus.publish(testController, device, testGuideDown)
                 }
                 return true
             }
@@ -453,7 +454,8 @@ class InputControlsFragment : Fragment() {
                     prepareTestController(device)
                 }
                 if (testController.updateStateFromMotionEvent(event)) {
-                    ControllerTestBus.publish(testController, if (mergedTest) null else device, testGuideDown)
+                    if (mergedTest) publishMergedTestController(testGuideDown, clearState = false)
+                    else ControllerTestBus.publish(testController, device, testGuideDown)
                 }
                 return true
             }
@@ -830,7 +832,12 @@ class InputControlsFragment : Fragment() {
             else steamBackend?.rumble(deviceId, 0xFFFF, 0xFFFF, 320)
             return
         }
-        val vibrator = android.view.InputDevice.getDevice(deviceId)?.vibrator ?: return
+        val device = android.view.InputDevice.getDevice(deviceId) ?: return
+        if (JoyCon.isJoyCon(device)) {
+            ControllerTestBus.vibrateDevice(device, -1)
+            return
+        }
+        val vibrator = device.vibrator ?: return
         if (!vibrator.hasVibrator()) return
         vibrator.vibrate(
             android.os.VibrationEffect.createOneShot(320L, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
@@ -848,33 +855,23 @@ class InputControlsFragment : Fragment() {
             return
         }
 
-        val device = android.view.InputDevice.getDevice(deviceId) ?: return
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val manager = device.vibratorManager
-            val ids = manager?.vibratorIds
-            if (manager != null && ids != null && ids.isNotEmpty()) {
-                val targets =
-                    if (motorIndex < 0) ids.indices.toList()
-                    else if (motorIndex < ids.size) listOf(motorIndex)
-                    else return
-                for (i in targets) {
-                    val vibrator = manager.getVibrator(ids[i])
-                    if (vibrator.hasVibrator()) {
-                        vibrator.vibrate(
-                            android.os.VibrationEffect.createOneShot(600L, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
-                        )
-                    }
+        // A merged Joy-Con pad has no real InputDevice; pulse the physical halves instead. The two
+        // test motors map to the left and right Joy-Con respectively.
+        if (JoyConPairResolver.isMergedDeviceId(deviceId)) {
+            val left = android.view.InputDevice.getDevice(testMergedJoyConLeftId)
+            val right = android.view.InputDevice.getDevice(testMergedJoyConRightId)
+            when {
+                motorIndex < 0 -> {
+                    ControllerTestBus.vibrateDevice(left, -1)
+                    ControllerTestBus.vibrateDevice(right, -1)
                 }
-                return
+                motorIndex == 0 -> ControllerTestBus.vibrateDevice(left, -1)
+                motorIndex == 1 -> ControllerTestBus.vibrateDevice(right, -1)
             }
+            return
         }
 
-        val vibrator = device.vibrator
-        if (vibrator != null && vibrator.hasVibrator()) {
-            vibrator.vibrate(
-                android.os.VibrationEffect.createOneShot(600L, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
-            )
-        }
+        ControllerTestBus.vibrateDevice(android.view.InputDevice.getDevice(deviceId), motorIndex)
     }
 
     private fun prepareTestController(device: android.view.InputDevice?) {
@@ -913,11 +910,30 @@ class InputControlsFragment : Fragment() {
         return false
     }
 
+    // Number of rumble motors exposed by the two physical halves of the tested merged Joy-Con pair.
+    private fun mergedJoyConMotorCount(): Int {
+        val left = android.view.InputDevice.getDevice(testMergedJoyConLeftId)
+        val right = android.view.InputDevice.getDevice(testMergedJoyConRightId)
+        return ControllerTestBus.vibratorMotorCount(left) + ControllerTestBus.vibratorMotorCount(right)
+    }
+
+    private fun publishMergedTestController(guideDown: Boolean, clearState: Boolean) {
+        if (clearState) testController.state.clear()
+        val motorCount = mergedJoyConMotorCount()
+        ControllerTestBus.publish(
+            testController,
+            null,
+            guideDown,
+            hasVibrator = motorCount > 0,
+            vibratorCount = motorCount,
+            isJoyCon = true,
+        )
+    }
+
     private fun publishTestControllerCapabilities() {
         if (testTargetDeviceId == Int.MIN_VALUE) return
         if (JoyConPairResolver.isMergedDeviceId(testTargetDeviceId)) {
-            testController.state.clear()
-            ControllerTestBus.publish(testController, null, false)
+            publishMergedTestController(false, clearState = true)
             return
         }
         val device = android.view.InputDevice.getDevice(testTargetDeviceId) ?: return

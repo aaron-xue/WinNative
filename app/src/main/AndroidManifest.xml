@@ -41,6 +41,12 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="roro.stellar.manager" />
+    </queries>
 
     <application
         android:name="com.winlator.cmod.app.PluviaApp"
@@ -304,6 +310,20 @@
                 <action android:name="com.winnative.cmod.action.HYBRID_MODE" />
             </intent-filter>
         </receiver>
+
+        <!-- Shizuku provider: runs in the main process and lets the Joy-Con rumble code
+             launch an app_process helper that writes the native 0x10 output report. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL">
+            <meta-data
+                android:name="moe.shizuku.client.V3_SUPPORT"
+                android:value="true" />
+        </provider>
 
     </application>
 </manifest>

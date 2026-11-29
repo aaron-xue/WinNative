@@ -3537,6 +3537,8 @@
     <string name="controller_test_vibration_test_title">振动测试</string>
     <string name="controller_test_vibration_test_all">测试全部马达</string>
     <string name="controller_test_vibration_test_motor">马达 %1$d</string>
+    <string name="controller_test_vibration_test_left">左马达 (L)</string>
+    <string name="controller_test_vibration_test_right">右马达 (R)</string>
     <string name="controller_test_gyro_attitude">姿态预览</string>
     <string name="controller_test_gyro_heading">朝向</string>
     <string name="controller_test_gyro_pitch">俯仰</string>

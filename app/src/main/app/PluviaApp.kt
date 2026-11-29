@@ -22,10 +22,30 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import com.tencent.mmkv.MMKV
+import rikka.shizuku.ShizukuProvider
 
 @HiltAndroidApp
 class PluviaApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private fun initShizuku() {
+        runCatching {
+            // 阻断 Sui 自动初始化，强制走官方 Shizuku 管理器授权流程（对齐 geek-mode）。
+            // 必须在 ShizukuProvider.onCreate 之前调用。
+            ShizukuProvider.disableAutomaticSuiInitialization()
+        }
+        runCatching {
+            rikka.shizuku.Shizuku.addBinderReceivedListenerSticky {
+                Log.i("PluviaApp", "Shizuku binder received")
+            }
+            rikka.shizuku.Shizuku.addBinderDeadListener {
+                Log.i("PluviaApp", "Shizuku binder dead")
+            }
+            rikka.shizuku.Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
+                Log.i("PluviaApp", "Shizuku permission result $requestCode -> $grantResult")
+            }
+        }
+    }
 
     private fun isPs2Process(): Boolean {
         val name =
@@ -47,6 +67,8 @@ class PluviaApp : Application() {
 
         MMKV.initialize(this)
         MMKV.defaultMMKV(MMKV.MULTI_PROCESS_MODE, null)
+
+        initShizuku()
 
         val systemUncaughtHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->

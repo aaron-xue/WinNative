@@ -1,8 +1,12 @@
 package com.winlator.cmod.shared.ui.controllertest
 
 import android.view.InputDevice
+import com.winlator.cmod.app.PluviaApp
 import com.winlator.cmod.runtime.input.controls.ExternalController
+import com.winlator.cmod.runtime.input.controls.JoyCon
 import com.winlator.cmod.runtime.input.controls.SteamControllerBackend
+import com.winlator.cmod.runtime.input.controls.joycon.RumbleManager
+import com.winlator.cmod.runtime.input.controls.joycon.ShizukuManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -41,6 +45,7 @@ data class ControllerTestSnapshot
         val rightTouchY: Float = 0f,
         val hasGyro: Boolean = false,
         val gyroMoving: Boolean = false,
+        val isJoyCon: Boolean = false,
     )
 
 object ControllerTestBus {
@@ -101,11 +106,127 @@ object ControllerTestBus {
     @JvmStatic
     fun vibratorMotorCount(device: InputDevice?): Int {
         if (device == null) return 0
+        // The hid-nintendo driver drives the Joy-Con rumble through the vibrator manager's default
+        // vibrator, and its per-side vibrator ids can be empty on some kernels. A recognised
+        // Joy-Con is therefore always one motor, regardless of the id list.
+        if (JoyCon.isJoyCon(device)) return 1
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val ids = device.vibratorManager?.vibratorIds
-            if (ids != null && ids.isNotEmpty()) return ids.size
+            val manager = device.vibratorManager
+            if (manager != null) {
+                val ids = manager.vibratorIds
+                if (ids != null && ids.isNotEmpty()) {
+                    return ids.size
+                }
+            }
         }
         return if (device.vibrator?.hasVibrator() == true) 1 else 0
+    }
+
+    /**
+     * Pulses a single physical device's rumble motor for the vibration test.
+     *
+     * Joy-Con devices are driven through the Shizuku-launched helper process that writes the native
+     * 0x10 rumble output report directly, because the hid-nintendo VibratorManager path is not
+     * available on all devices. When Shizuku is unavailable the helper falls back to the vibrator
+     * manager path. Other pads pulse each vibrator id, and a negative motorIndex pulses every motor.
+     */
+    @JvmStatic
+    fun vibrateDevice(device: InputDevice?, motorIndex: Int) {
+        if (device == null) return
+        if (JoyCon.isJoyCon(device)) {
+            rumbleJoyCon(device)
+            return
+        }
+        val durationMs = 600L
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val manager = device.vibratorManager
+            if (manager != null) {
+                val ids = manager.vibratorIds
+                if (ids != null && ids.isNotEmpty()) {
+                    val targets =
+                        if (motorIndex < 0) ids.indices.toList()
+                        else if (motorIndex < ids.size) listOf(motorIndex)
+                        else return
+                    val combined = android.os.CombinedVibration.startParallel()
+                    var any = false
+                    for (i in targets) {
+                        val vibrator = manager.getVibrator(ids[i])
+                        if (vibrator.hasVibrator()) {
+                            combined.addVibrator(
+                                ids[i],
+                                android.os.VibrationEffect.createOneShot(durationMs, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
+                            )
+                            any = true
+                        }
+                    }
+                    if (any) manager.vibrate(combined.combine())
+                    return
+                }
+            }
+        }
+        val vibrator = device.vibrator
+        if (vibrator != null && vibrator.hasVibrator()) {
+            vibrator.vibrate(
+                android.os.VibrationEffect.createOneShot(durationMs, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
+            )
+        }
+    }
+
+    /**
+     * Drives a single Joy-Con's rumble. The Shizuku helper process is the only reliable path on
+     * devices where the kernel does not expose the hid-nintendo actuator through VibratorManager.
+     */
+    private fun rumbleJoyCon(device: InputDevice) {
+        val side = JoyCon.side(device)
+        if (side == JoyCon.SIDE_NONE) return
+
+        if (ShizukuManager.status(PluviaApp.instance) == ShizukuManager.Status.GRANTED) {
+            Thread(
+                {
+                    try {
+                        if (RumbleManager.ensureStarted(PluviaApp.instance)) {
+                            val left = side == JoyCon.SIDE_LEFT
+                            RumbleManager.rumble(left = left, right = !left, amp = 100, fine = 100, durationMs = 600L)
+                        }
+                    } catch (_: Throwable) {
+                    }
+                },
+                "joycon-rumble",
+            ).apply { isDaemon = true; start() }
+            return
+        }
+
+        // Shizuku 未授权：请求授权，并回退到标准振动路径（在暴露 FF 的设备上仍可工作）。
+        ShizukuManager.requestPermission(ShizukuManager.REQUEST_CODE)
+        fallbackJoyConVibrator(device)
+    }
+
+    private fun fallbackJoyConVibrator(device: InputDevice) {
+        val durationMs = 600L
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val manager = device.vibratorManager
+            if (manager != null) {
+                // The hid-nintendo rumble is driven via the manager's default vibrator; its
+                // per-side vibrator ids may be empty on some kernels, so do not gate the pulse on
+                // them. Use a concrete amplitude because the FF-backed Joy-Con vibrator does not
+                // respond to DEFAULT_AMPLITUDE, matching DroidDeck's oneShot().
+                val vibrator = manager.defaultVibrator
+                val amplitude =
+                    if (vibrator.hasAmplitudeControl()) 255 else android.os.VibrationEffect.DEFAULT_AMPLITUDE
+                manager.vibrate(
+                    android.os.CombinedVibration.createParallel(
+                        android.os.VibrationEffect.createOneShot(durationMs, amplitude),
+                    ),
+                )
+                return
+            }
+        }
+        val vibrator = device.vibrator
+        if (vibrator != null && vibrator.hasVibrator()) {
+            vibrator.vibrate(
+                android.os.VibrationEffect.createOneShot(durationMs, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
+            )
+        }
     }
 
     @JvmStatic
@@ -135,10 +256,14 @@ object ControllerTestBus {
         controller: ExternalController,
         device: InputDevice?,
         guideDown: Boolean,
+        hasVibrator: Boolean? = null,
+        vibratorCount: Int = -1,
+        isJoyCon: Boolean? = null,
     ) {
         if (!dialogOpen) return
         if (targetDeviceId != Int.MIN_VALUE && controller.deviceId != targetDeviceId) return
         val state = controller.state
+        val motorCount = if (vibratorCount >= 0) vibratorCount else vibratorMotorCount(device)
         _snapshot.value =
             ControllerTestSnapshot(
                 buttons = state.buttons.toInt() and 0xFFFF,
@@ -160,8 +285,9 @@ object ControllerTestBus {
                 productId = device?.productId ?: -1,
                 padArt = classifyPadArt(device).ordinal,
                 batteryPct = batteryPercent(device),
-                hasVibrator = device?.vibrator?.hasVibrator() == true,
-                vibratorCount = vibratorMotorCount(device),
+                hasVibrator = hasVibrator ?: (motorCount > 0),
+                vibratorCount = motorCount,
+                isJoyCon = isJoyCon ?: JoyCon.isJoyCon(device),
             )
     }
 

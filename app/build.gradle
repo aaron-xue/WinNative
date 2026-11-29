@@ -443,6 +443,12 @@ dependencies {
 
     implementation libs.workRuntimeKtx
 
+    // Shizuku: used to launch a shell/app_process process that writes the Joy-Con 0x10
+    // rumble output report directly (the hid-nintendo VibratorManager path is not available
+    // on all devices).
+    implementation libs.shizukuApi
+    implementation libs.shizukuProvider
+
     implementation files(libretroDroidAar) { builtBy fetchLibretroDroid }
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.5.1'
     implementation project(':framegen')
