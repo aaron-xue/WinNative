@@ -85,7 +85,11 @@ fun GyroTestPanel(
     modifier: Modifier = Modifier,
 ) {
     val state = remember { mutableStateOf(GyroState()) }
-    val deviceId = snapshot?.deviceId ?: Int.MIN_VALUE
+    // Merged Joy-Con pads have a negative virtual deviceId with no real InputDevice; their gyro
+    // lives on the right half, so prefer the resolved physical source id when the test provides it.
+    val deviceId = snapshot?.gyroSourceDeviceId?.takeIf { it != Int.MIN_VALUE }
+        ?: snapshot?.deviceId
+        ?: Int.MIN_VALUE
     val padArt = remember(snapshot?.padArt) {
         PadArt.entries.getOrElse(snapshot?.padArt ?: -1) { PadArt.GENERIC }
     }

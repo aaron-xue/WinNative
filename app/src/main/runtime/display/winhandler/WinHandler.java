@@ -258,10 +258,6 @@ public class WinHandler {
       int slot = assignSlot(controller.getDeviceId());
       if (slot >= 0 && this.writers[slot] != null) {
         try {
-          // Force a full keyframe even if the writer was already open (a gyro callback or an
-          // earlier write may have consumed the one-shot full resend that open() scheduled),
-          // so the neutral frame always advances resync_seq and wakes the guest's poll.
-          this.writers[slot].requestFullResend();
           this.writers[slot].writeGamepadState(controller.state);
         } catch (IOException ignored) {
         }

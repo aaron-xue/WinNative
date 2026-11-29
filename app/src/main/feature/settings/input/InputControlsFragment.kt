@@ -943,6 +943,7 @@ class InputControlsFragment : Fragment() {
             hasVibrator = motorCount > 0,
             vibratorCount = motorCount,
             isJoyCon = true,
+            gyroSourceDeviceId = testMergedJoyConRightId,
         )
     }
 

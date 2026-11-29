@@ -46,6 +46,7 @@ data class ControllerTestSnapshot
         val hasGyro: Boolean = false,
         val gyroMoving: Boolean = false,
         val isJoyCon: Boolean = false,
+        val gyroSourceDeviceId: Int = Int.MIN_VALUE,
     )
 
 object ControllerTestBus {
@@ -291,6 +292,7 @@ object ControllerTestBus {
         hasVibrator: Boolean? = null,
         vibratorCount: Int = -1,
         isJoyCon: Boolean? = null,
+        gyroSourceDeviceId: Int = Int.MIN_VALUE,
     ) {
         if (!dialogOpen) return
         if (targetDeviceId != Int.MIN_VALUE && controller.deviceId != targetDeviceId) return
@@ -320,6 +322,7 @@ object ControllerTestBus {
                 hasVibrator = hasVibrator ?: (motorCount > 0),
                 vibratorCount = motorCount,
                 isJoyCon = isJoyCon ?: JoyCon.isJoyCon(device),
+                gyroSourceDeviceId = gyroSourceDeviceId,
             )
     }
 
