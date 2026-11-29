@@ -251,6 +251,9 @@ class InputControlsFragment : Fragment() {
                                 onControllerGyroMouseScaleChanged = { controllerId, value ->
                                     setControllerGyroMouseScale(controllerId, value)
                                 },
+                                onControllerVibrationChanged = { controllerId, enabled ->
+                                    setControllerVibration(controllerId, enabled)
+                                },
                                 onImportProfile = { promptImportProfile() },
                                 onExportProfile = ::exportProfile,
                                 onControllerExpandedToggle = ::toggleControllerExpanded,
@@ -572,6 +575,7 @@ class InputControlsFragment : Fragment() {
                             gyroEnabled = controller.isGyroEnabled,
                             gyroMouseEnabled = controller.isGyroMouseEnabled,
                             gyroMouseScale = controller.getGyroMouseScale(),
+                            vibrationEnabled = controller.isVibrationEnabled,
                         )
                     },
                 dialog = dialogState,
@@ -671,6 +675,18 @@ class InputControlsFragment : Fragment() {
     ) {
         val controller = findVisibleController(controllerId) ?: return
         controller.setGyroMouseScale(value)
+        persistControllerSettings(controller)
+        publishUiState()
+    }
+
+    // Per-pad vibration toggle, persisted in the .icp profile. When disabled the controller
+    // ignores rumble commands from the game.
+    private fun setControllerVibration(
+        controllerId: String,
+        enabled: Boolean,
+    ) {
+        val controller = findVisibleController(controllerId) ?: return
+        controller.setVibrationEnabled(enabled)
         persistControllerSettings(controller)
         publishUiState()
     }

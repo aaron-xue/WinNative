@@ -287,6 +287,7 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
         controller.setGyroEnabled(controllerJSONObject.optBoolean("gyroEnabled", true));
         controller.setGyroMouseEnabled(controllerJSONObject.optBoolean("gyroMouseEnabled", false));
         controller.setGyroMouseScale(controllerJSONObject.optInt("gyroMouseScale", 50));
+        controller.setVibrationEnabled(controllerJSONObject.optBoolean("vibrationEnabled", true));
         if (controllerJSONObject.has("steamTrackpadMode")) {
           controller.setSteamTrackpadMode(controllerJSONObject.getInt("steamTrackpadMode"));
         }

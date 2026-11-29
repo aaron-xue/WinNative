@@ -80,6 +80,10 @@ public class ExternalController {
   // Independent from the global phone/tablet mouse scale; persisted in the .icp profile.
   private int gyroMouseScale = 50;
 
+  // Per-device vibration toggle. When disabled this controller ignores rumble commands from the
+  // game. Persisted in the .icp profile, like the other per-device settings.
+  private boolean vibrationEnabled = true;
+
   // Per-device Steam Controller settings (persisted in the .icp profile).
   private int steamTrackpadMode = SteamControllerBackend.TRACKPAD_MOUSE_RIGHT;
   private final Binding[] steamPaddleBindings = new Binding[SteamControllerBackend.PADDLE_COUNT];
@@ -187,6 +191,7 @@ public class ExternalController {
     this.gyroEnabled = source.gyroEnabled;
     this.gyroMouseEnabled = source.gyroMouseEnabled;
     this.gyroMouseScale = source.gyroMouseScale;
+    this.vibrationEnabled = source.vibrationEnabled;
     this.steamTrackpadMode = source.steamTrackpadMode;
     for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {
       this.setSteamPaddleBinding(i, source.getSteamPaddleBinding(i));
@@ -300,6 +305,14 @@ public class ExternalController {
 
   public void setGyroMouseScale(int gyroMouseScale) {
     this.gyroMouseScale = gyroMouseScale;
+  }
+
+  public boolean isVibrationEnabled() {
+    return vibrationEnabled;
+  }
+
+  public void setVibrationEnabled(boolean vibrationEnabled) {
+    this.vibrationEnabled = vibrationEnabled;
   }
 
   public boolean isUseRealIdentity() { return useRealIdentity; }
@@ -446,6 +459,7 @@ public class ExternalController {
       controllerJSONObject.put("gyroEnabled", this.gyroEnabled);
       controllerJSONObject.put("gyroMouseEnabled", this.gyroMouseEnabled);
       controllerJSONObject.put("gyroMouseScale", this.gyroMouseScale);
+      controllerJSONObject.put("vibrationEnabled", this.vibrationEnabled);
       controllerJSONObject.put("steamTrackpadMode", this.steamTrackpadMode);
       JSONArray steamPaddleBindingsJSONArray = new JSONArray();
       for (int i = 0; i < SteamControllerBackend.PADDLE_COUNT; i++) {

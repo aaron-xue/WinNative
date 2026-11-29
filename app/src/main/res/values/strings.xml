@@ -1283,6 +1283,9 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="controller_gyro_mouse_enabled_title">Experimental Mouse Movement</string>
     <string name="controller_gyro_mouse_enabled_summary">When enabled, this controller\'s gyroscope drives relative mouse movement instead of the right stick.</string>
 
+    <string name="controller_vibration_enabled_title">Vibration</string>
+    <string name="controller_vibration_enabled_summary">When disabled, this controller will not trigger vibration feedback.</string>
+
     <!-- Session > Gyroscope -->
     <string name="session_gyroscope_title">Gyroscope</string>
     <string name="session_gyroscope_calibrate">Calibrate Gyroscope</string>

@@ -1414,11 +1414,32 @@ public class WinHandler {
         });
   }
 
+  // Effective per-controller vibration gate. Each controller carries its own switch persisted in
+  // the .icp profile; when any device mapped to the slot has it disabled, rumble is suppressed.
+  private boolean isControllerVibrationEnabled(int slot) {
+    if (this.activity.getInputControlsView() == null) return true;
+    ControlsProfile profile = this.activity.getInputControlsView().getProfile();
+    if (profile == null) return true;
+    for (Map.Entry<Integer, Integer> entry : this.deviceToSlot.entrySet()) {
+      if (entry.getValue() != slot || entry.getKey() == OSC_DEVICE_ID) {
+        continue;
+      }
+      ExternalController controller = profile.getController(entry.getKey());
+      if (controller != null && !controller.isVibrationEnabled()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private void triggerVibration(int strong, int weak, int durationMs, int slot) {
     if (!this.globalVibrationEnabled) {
       return;
     }
     if (slot >= 0 && slot < MAX_CONTROLLERS && !this.vibrationEnabledSlots[slot]) {
+      return;
+    }
+    if (!isControllerVibrationEnabled(slot)) {
       return;
     }
 

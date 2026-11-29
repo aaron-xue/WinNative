@@ -241,6 +241,7 @@ data class InputControllerCardState(
     val gyroEnabled: Boolean = true,
     val gyroMouseEnabled: Boolean = false,
     val gyroMouseScale: Int = 50,
+    val vibrationEnabled: Boolean = true,
 )
 
 data class InputControllerBindingState(
@@ -311,6 +312,7 @@ data class InputControlsScreenActions(
     val onControllerGyroEnabledChanged: (String, Boolean) -> Unit,
     val onControllerGyroMouseEnabledChanged: (String, Boolean) -> Unit,
     val onControllerGyroMouseScaleChanged: (String, Int) -> Unit,
+    val onControllerVibrationChanged: (String, Boolean) -> Unit,
     val onSteamTrackpadModeSelected: (String, Int) -> Unit,
     val onSteamPaddleClick: (String, Int) -> Unit,
 )
@@ -2851,6 +2853,41 @@ private fun ControllerSettingsDialog(
                 steps = 99,
                 onValueChange = { actions.onControllerDeadzoneChanged(state.controllerId, false, it.roundToInt().coerceIn(0, 100)) },
             )
+
+            Spacer(Modifier.height(InputItemGap))
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(InputFieldCorner))
+                        .background(InputSubcard)
+                        .border(1.dp, InputOutline, RoundedCornerShape(InputFieldCorner))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.controller_vibration_enabled_title),
+                        color = InputTextPrimary,
+                        fontSize = InputPrimaryTextSize,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = stringResource(R.string.controller_vibration_enabled_summary),
+                        color = InputTextSecondary,
+                        fontSize = InputSecondaryTextSize,
+                        lineHeight = 14.sp,
+                    )
+                }
+                Spacer(Modifier.width(InputCompactGap))
+                AppSwitch(
+                    checked = state.vibrationEnabled,
+                    onCheckedChange = { enabled ->
+                        actions.onControllerVibrationChanged(state.controllerId, enabled)
+                    },
+                )
+            }
 
             if (state.isSteamController) {
                 Spacer(Modifier.height(InputItemGap))

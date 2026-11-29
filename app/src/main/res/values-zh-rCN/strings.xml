@@ -852,6 +852,9 @@
     <string name="controller_gyro_mouse_enabled_title">实验性鼠标移动</string>
     <string name="controller_gyro_mouse_enabled_summary">开启后，此控制器的陀螺仪将驱动相对鼠标移动，而不是右摇杆。</string>
 
+    <string name="controller_vibration_enabled_title">振动</string>
+    <string name="controller_vibration_enabled_summary">关闭后，此控制器将不再触发振动反馈。</string>
+
     <string name="session_gyroscope_title">陀螺仪</string>
     <string name="session_gyroscope_calibrate">校准陀螺仪</string>
     <string name="session_gyroscope_enable_right_stick">启用右摇杆陀螺仪运动</string>
