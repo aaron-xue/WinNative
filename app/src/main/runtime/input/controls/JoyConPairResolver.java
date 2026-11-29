@@ -99,8 +99,12 @@ public final class JoyConPairResolver {
       return PAIR_ID_PREFIX
           + (macLeft.compareTo(macRight) <= 0 ? macLeft + "+" + macRight : macRight + "+" + macLeft);
     }
-    // MAC unavailable: fall back to a less stable key (name:vid:pid); manual re-pairing can fix it.
-    return PAIR_ID_PREFIX + fallbackKey(left) + "+" + fallbackKey(right);
+    // MAC unavailable: fall back to a less stable key (name:vid:pid). Sort the two keys so the
+    // descriptor is independent of argument order (the caller may pass either side first).
+    String keyLeft = fallbackKey(left);
+    String keyRight = fallbackKey(right);
+    return PAIR_ID_PREFIX
+        + (keyLeft.compareTo(keyRight) <= 0 ? keyLeft + "+" + keyRight : keyRight + "+" + keyLeft);
   }
 
   /**
@@ -109,14 +113,28 @@ public final class JoyConPairResolver {
    */
   public static InputDevice findPair(InputDevice device) {
     if (device == null || JoyCon.side(device) == JoyCon.SIDE_NONE) return null;
-    for (int deviceId : InputDevice.getDeviceIds()) {
-      if (deviceId == device.getId()) continue;
-      InputDevice other = InputDevice.getDevice(deviceId);
-      if (other != null && samePair(device, other)) {
+    List<InputDevice> joyCons = connectedJoyCons();
+    // Prefer the exact MAC match: it is the only way to tell sets apart when several are in range.
+    for (InputDevice other : joyCons) {
+      if (other.getId() == device.getId()) continue;
+      if (samePair(device, other)) {
         return other;
       }
     }
-    return null;
+    // Android 12+ hides getBluetoothAddress (BLUETOOTH_CONNECT) and some descriptors omit the MAC,
+    // so exact matching can fail even for a lone set. With exactly one opposite-side Joy-Con there
+    // is no ambiguity: pair with it instead of exposing two half-pads as separate users.
+    int opposite = JoyCon.side(device) == JoyCon.SIDE_LEFT ? JoyCon.SIDE_RIGHT : JoyCon.SIDE_LEFT;
+    InputDevice fallback = null;
+    int oppositeCount = 0;
+    for (InputDevice other : joyCons) {
+      if (other.getId() == device.getId()) continue;
+      if (JoyCon.side(other) == opposite) {
+        fallback = other;
+        oppositeCount++;
+      }
+    }
+    return oppositeCount == 1 ? fallback : null;
   }
 
   /**
@@ -127,27 +145,21 @@ public final class JoyConPairResolver {
   public static List<ExternalController> mergedControllers() {
     List<ExternalController> result = new ArrayList<>();
     List<InputDevice> lefts = new ArrayList<>();
-    List<InputDevice> rights = new ArrayList<>();
     for (int deviceId : InputDevice.getDeviceIds()) {
       InputDevice device = InputDevice.getDevice(deviceId);
-      int side = JoyCon.side(device);
-      if (side == JoyCon.SIDE_LEFT) {
+      if (JoyCon.side(device) == JoyCon.SIDE_LEFT) {
         lefts.add(device);
-      } else if (side == JoyCon.SIDE_RIGHT) {
-        rights.add(device);
       }
     }
     int virtualId = MERGED_DEVICE_ID_BASE;
     for (InputDevice left : lefts) {
-      for (InputDevice right : rights) {
-        if (samePair(left, right)) {
-          ExternalController merged = new ExternalController();
-          merged.setId(pairDescriptor(left, right));
-          merged.setName("Joy-Con (L+R)");
-          merged.setDeviceId(virtualId--);
-          result.add(merged);
-          break;
-        }
+      InputDevice right = findPair(left);
+      if (right != null && JoyCon.side(right) == JoyCon.SIDE_RIGHT) {
+        ExternalController merged = new ExternalController();
+        merged.setId(pairDescriptor(left, right));
+        merged.setName("Joy-Con (L+R)");
+        merged.setDeviceId(virtualId--);
+        result.add(merged);
       }
     }
     return result;
@@ -160,6 +172,18 @@ public final class JoyConPairResolver {
    */
   public static int[] deviceIdsForDescriptor(String descriptor) {
     if (descriptor == null || !descriptor.startsWith(PAIR_ID_PREFIX)) return null;
+    for (InputDevice a : connectedJoyCons()) {
+      InputDevice b = findPair(a);
+      if (b != null && pairDescriptor(a, b).equals(descriptor)) {
+        int leftId = JoyCon.side(a) == JoyCon.SIDE_LEFT ? a.getId() : b.getId();
+        int rightId = JoyCon.side(a) == JoyCon.SIDE_LEFT ? b.getId() : a.getId();
+        return new int[] { leftId, rightId };
+      }
+    }
+    return null;
+  }
+
+  private static List<InputDevice> connectedJoyCons() {
     List<InputDevice> joyCons = new ArrayList<>();
     for (int deviceId : InputDevice.getDeviceIds()) {
       InputDevice device = InputDevice.getDevice(deviceId);
@@ -167,17 +191,7 @@ public final class JoyConPairResolver {
         joyCons.add(device);
       }
     }
-    for (InputDevice a : joyCons) {
-      for (InputDevice b : joyCons) {
-        if (a.getId() == b.getId()) continue;
-        if (samePair(a, b) && pairDescriptor(a, b).equals(descriptor)) {
-          int leftId = JoyCon.side(a) == JoyCon.SIDE_LEFT ? a.getId() : b.getId();
-          int rightId = JoyCon.side(a) == JoyCon.SIDE_LEFT ? b.getId() : a.getId();
-          return new int[] { leftId, rightId };
-        }
-      }
-    }
-    return null;
+    return joyCons;
   }
 
   private static String fallbackKey(InputDevice device) {

@@ -32,6 +32,8 @@ import com.winlator.cmod.runtime.input.controls.GamepadIdentityStore;
 import com.winlator.cmod.runtime.input.controls.GamepadState;
 import com.winlator.cmod.runtime.input.controls.JoyCon;
 import com.winlator.cmod.runtime.input.controls.JoyConPairResolver;
+import com.winlator.cmod.runtime.input.controls.joycon.RumbleManager;
+import com.winlator.cmod.runtime.input.controls.joycon.ShizukuManager;
 import com.winlator.cmod.runtime.input.controls.SteamControllerBackend;
 import com.winlator.cmod.runtime.input.rumble.GamepadRumbleManager;
 import com.winlator.cmod.runtime.input.rumble.GcmRumbleMode;
@@ -241,8 +243,30 @@ public class WinHandler {
     }
 
     GamepadIdentityStore.configurePreAssignedControllers(this.controllers, this.deviceToSlot);
+    publishInitialGamepadStates();
     Log.d(TAG, "Pre-assigned " + assignedCount + " controller(s) before Wine startup.");
     return assignedCount;
+  }
+
+  // After slots are pre-assigned and their writers opened, publish one neutral frame so the
+  // guest's first poll()/read() sees an initialized ring (resync_seq advanced) instead of
+  // blocking on a ring that has no events yet. This removes the need to open the drawer once
+  // before a freshly connected controller starts responding.
+  private void publishInitialGamepadStates() {
+    for (ExternalController controller : this.controllers.values()) {
+      if (controller == null) continue;
+      int slot = assignSlot(controller.getDeviceId());
+      if (slot >= 0 && this.writers[slot] != null) {
+        try {
+          // Force a full keyframe even if the writer was already open (a gyro callback or an
+          // earlier write may have consumed the one-shot full resend that open() scheduled),
+          // so the neutral frame always advances resync_seq and wakes the guest's poll.
+          this.writers[slot].requestFullResend();
+          this.writers[slot].writeGamepadState(controller.state);
+        } catch (IOException ignored) {
+        }
+      }
+    }
   }
 
   private int[] getConnectedGamepadDeviceIds() {
@@ -945,6 +969,8 @@ public class WinHandler {
             getOutputGamepadState(controller.state, applyGyroOverlay));
       } catch (IOException ignored) {
       }
+    } else {
+      Log.d(TAG, "No writable slot for controller " + controller.getDeviceId() + " (slot=" + slot2 + ")");
     }
   }
 
@@ -1088,6 +1114,11 @@ public class WinHandler {
   }
 
   private int assignSlot(int deviceId) {
+    // A Joy-Con half that has been merged into a virtual pair is no longer a standalone gamepad:
+    // refuse it a slot so the merged virtual gamepad keeps the primary (player one) slot.
+    if (this.deviceToJoyConPair.containsKey(deviceId)) {
+      return -1;
+    }
     if (deviceId != OSC_DEVICE_ID
         && !this.sdlPads.containsKey(deviceId)
         && !isMergedJoyConDeviceId(deviceId)) {
@@ -1292,17 +1323,23 @@ public class WinHandler {
   }
 
   // Attempts to pair a freshly connected Joy-Con with its other half. When both halves are present
-  // they keep their own standalone slots (for side-specific games) and additionally expose a merged
-  // virtual gamepad. The pair relationship is encoded in the virtual descriptor, so the same set
-  // always resolves to the same descriptor and needs no separate persistence. Auto-merge only
-  // happens when both halves still have their per-pad merge toggle enabled in the active profile.
+  // they are released as standalone gamepads and exposed only through a merged virtual gamepad, so
+  // the guest sees a single Xbox-style controller instead of two half-pads fighting over player one.
+  // The pair relationship is encoded in the virtual descriptor, so the same set always resolves to
+  // the same descriptor and needs no separate persistence. Auto-merge only happens when both halves
+  // still have their per-pad merge toggle enabled in the active profile.
   private void tryPairJoyCon(int deviceId) {
     android.view.InputDevice device = android.view.InputDevice.getDevice(deviceId);
     int side = JoyCon.side(device);
     if (side == JoyCon.SIDE_NONE || this.deviceToJoyConPair.containsKey(deviceId)) return;
 
     android.view.InputDevice other = JoyConPairResolver.findPair(device);
-    if (other == null || this.deviceToJoyConPair.containsKey(other.getId())) return;
+    if (other == null) {
+      Log.d(TAG, "Joy-Con auto-merge skipped: no pair found for device " + deviceId
+          + " (side " + side + ")");
+      return;
+    }
+    if (this.deviceToJoyConPair.containsKey(other.getId())) return;
 
     int leftId = side == JoyCon.SIDE_LEFT ? deviceId : other.getId();
     int rightId = side == JoyCon.SIDE_LEFT ? other.getId() : deviceId;
@@ -1329,6 +1366,11 @@ public class WinHandler {
     this.deviceToJoyConPair.put(rightId, descriptor);
     this.controllers.put(virtualDeviceId, merged);
 
+    // The halves are now exposed only through the merged gamepad: drop their standalone slots so
+    // the merged virtual gamepad can take the primary (player one) slot instead of slot two/three.
+    releaseSlot(leftId);
+    releaseSlot(rightId);
+
     int slot = assignSlot(virtualDeviceId);
     Log.d(
         TAG,
@@ -1353,6 +1395,10 @@ public class WinHandler {
     pair.merged.remappedState.clear();
     this.controllers.remove(pair.virtualDeviceId);
     releaseSlot(pair.virtualDeviceId);
+
+    // The surviving half is a standalone gamepad again and must re-acquire a slot, otherwise it
+    // would be silently dropped until it is unplugged and replugged.
+    assignConnectedDeviceIfPossible(otherId, "joycon-dissolve");
     Log.d(TAG, "Dissolved Joy-Con pair " + pairDescriptor);
   }
 
@@ -1432,6 +1478,74 @@ public class WinHandler {
     return true;
   }
 
+  // Routes XInput rumble to Joy-Con HD actuators through the Shizuku-launched helper process.
+  // Joy-Cons expose no standard Android vibrator, so the normal Vibrator fallback silently drops
+  // their rumble; without this routing merged (and standalone) Joy-Con pairs never vibrate in-game.
+  private boolean rumbleJoyCon(int slot, int strong, int weak, int durationMs) {
+    boolean left = false;
+    boolean right = false;
+    boolean hasJoyCon = false;
+
+    for (Map.Entry<Integer, Integer> entry : this.deviceToSlot.entrySet()) {
+      if (entry.getValue() != slot || entry.getKey() == OSC_DEVICE_ID) {
+        continue;
+      }
+      int deviceId = entry.getKey();
+      if (isMergedJoyConDeviceId(deviceId)) {
+        for (VirtualJoyConPair pair : this.joyConPairs.values()) {
+          if (pair.virtualDeviceId == deviceId) {
+            hasJoyCon = true;
+            left = true;
+            right = true;
+            break;
+          }
+        }
+        continue;
+      }
+      int side = JoyCon.side(InputDevice.getDevice(deviceId));
+      if (side == JoyCon.SIDE_LEFT) {
+        hasJoyCon = true;
+        left = true;
+      } else if (side == JoyCon.SIDE_RIGHT) {
+        hasJoyCon = true;
+        right = true;
+      }
+    }
+
+    if (!hasJoyCon) {
+      return false;
+    }
+
+    final int amp = Math.max(0, Math.min(100, strong * 100 / 65535));
+    final int fine = Math.max(0, Math.min(100, weak * 100 / 65535));
+
+    if (amp <= 0 && fine <= 0) {
+      RumbleManager.INSTANCE.stopAll();
+      return true;
+    }
+
+    final boolean rumbleLeft = left;
+    final boolean rumbleRight = right;
+    final Context context = this.activity;
+    Thread t =
+        new Thread(
+            () -> {
+              try {
+                if (ShizukuManager.INSTANCE.status(context) != ShizukuManager.Status.GRANTED) {
+                  return;
+                }
+                if (RumbleManager.INSTANCE.ensureStarted(context)) {
+                  RumbleManager.INSTANCE.rumble(rumbleLeft, rumbleRight, amp, fine, durationMs);
+                }
+              } catch (Throwable ignored) {
+              }
+            },
+            "joycon-rumble");
+    t.setDaemon(true);
+    t.start();
+    return true;
+  }
+
   private void triggerVibration(int strong, int weak, int durationMs, int slot) {
     if (!this.globalVibrationEnabled) {
       return;
@@ -1440,6 +1554,10 @@ public class WinHandler {
       return;
     }
     if (!isControllerVibrationEnabled(slot)) {
+      return;
+    }
+
+    if (rumbleJoyCon(slot, strong, weak, durationMs)) {
       return;
     }
 
@@ -1727,6 +1845,12 @@ public class WinHandler {
   }
 
   private ExternalController getController(int deviceId) {
+    // A Joy-Con half merged into a virtual pair no longer drives a standalone gamepad. Refuse to
+    // hand out (or lazily re-create) its controller, otherwise a sensor/gyro path re-inserts it
+    // into the controller map and keeps writing it behind the merged pad's back (slot=-1 spam).
+    if (this.deviceToJoyConPair.containsKey(deviceId)) {
+      return null;
+    }
     ExternalController sdlPad = this.sdlPads.get(deviceId);
     if (sdlPad != null) {
       return sdlPad;
@@ -1791,14 +1915,16 @@ public class WinHandler {
     if (!this.running) return false;
     boolean handled = false;
     int deviceId = event.getDeviceId();
-    ExternalController controller = getController(deviceId);
+    String pairDescriptor = this.deviceToJoyConPair.get(deviceId);
+    // A merged Joy-Con half no longer drives its own standalone gamepad; only the merged virtual
+    // gamepad is exposed, so skip the half's own state handling below.
+    ExternalController controller = pairDescriptor == null ? getController(deviceId) : null;
     if (controller != null && (handled = controller.updateStateFromMotionEvent(event))) {
       this.currentController = controller;
       sendGamepadState(controller);
     }
     // Fan the same motion event out to the merged pair gamepad when this Joy-Con is half of one.
     // processJoystickInput() routes the stick by Joy-Con side: left -> thumbL, right -> thumbR.
-    String pairDescriptor = this.deviceToJoyConPair.get(deviceId);
     if (pairDescriptor != null) {
       VirtualJoyConPair pair = this.joyConPairs.get(pairDescriptor);
       if (pair != null && pair.merged.updateStateFromMotionEvent(event)) {
@@ -1814,7 +1940,10 @@ public class WinHandler {
     if (!this.running) return false;
     boolean handled = false;
     int deviceId = event.getDeviceId();
-    ExternalController controller = getController(deviceId);
+    String pairDescriptor = this.deviceToJoyConPair.get(deviceId);
+    // A merged Joy-Con half no longer drives its own standalone gamepad; only the merged virtual
+    // gamepad is exposed, so skip the half's own state handling below.
+    ExternalController controller = pairDescriptor == null ? getController(deviceId) : null;
     if (controller != null && event.getRepeatCount() > 0) {
       // A held button repeats. Its state is already set; passed on, a repeat would move Android's
       // focus (D-pad) or be treated as another key. Guide stays with the activity's hold timer.
@@ -1832,7 +1961,6 @@ public class WinHandler {
     }
     // Fan out to the merged pair gamepad. SL/SR rail buttons sit on the inner edge and are hidden
     // once merged, so the merged gamepad swallows them to avoid stray L1/R1/L2/R2 presses.
-    String pairDescriptor = this.deviceToJoyConPair.get(deviceId);
     if (pairDescriptor != null) {
       VirtualJoyConPair pair = this.joyConPairs.get(pairDescriptor);
       if (pair != null && !JoyCon.isRail(JoyCon.side(event.getDevice()), event.getScanCode())) {
@@ -1913,16 +2041,16 @@ public class WinHandler {
     return controller != null && controller.isGyroMouseEnabled();
   }
 
-  // Whether the given pad is the gyro source of the currently active controller: either the active
-  // pad itself or, for a merged Joy-Con, its right half.
-  private boolean isActiveGyroSource(ExternalController pad) {
-    if (this.currentController == null || pad == null) return false;
+  // Whether the given pad device is the gyro source of the currently active controller: either the
+  // active pad itself or, for a merged Joy-Con, its right half.
+  private boolean isActiveGyroSource(int padDeviceId) {
+    if (this.currentController == null) return false;
     int activeDeviceId = this.currentController.getDeviceId();
     if (isMergedJoyConDeviceId(activeDeviceId)) {
       VirtualJoyConPair pair = this.joyConPairs.get(this.currentController.getId());
-      return pair != null && pair.rightDeviceId == pad.getDeviceId();
+      return pair != null && pair.rightDeviceId == padDeviceId;
     }
-    return activeDeviceId == pad.getDeviceId();
+    return activeDeviceId == padDeviceId;
   }
 
   // Binds a gyro listener to a physical controller's own sensor hub (Android 12+). Steam pads are
@@ -1941,17 +2069,20 @@ public class WinHandler {
       return;
     }
     if (mgr == null || gyro == null) return;
+    // A merged Joy-Con half has no standalone controller (getController returns null) but its right
+    // half's IMU must still feed the merged pad, so only bail out for genuinely unknown devices.
     ExternalController controller = getController(deviceId);
-    if (controller == null || controller.steamHasGyro) return;
+    if (controller == null && !this.deviceToJoyConPair.containsKey(deviceId)) return;
+    if (controller != null && controller.steamHasGyro) return;
 
-    // Capture the resolved pad so high-frequency sensor callbacks don't re-run profile lookups.
-    final ExternalController pad = controller;
+    // Capture the device id so high-frequency sensor callbacks don't re-run profile lookups.
+    final int padDeviceId = deviceId;
     SensorEventListener listener =
         new SensorEventListener() {
           @Override
           public void onSensorChanged(SensorEvent event) {
             WinHandler.this.updateControllerGyroData(
-                pad, event.values[0], event.values[1], event.timestamp);
+                padDeviceId, event.values[0], event.values[1], event.timestamp);
           }
 
           @Override
@@ -1980,22 +2111,24 @@ public class WinHandler {
   }
 
   public void updateSteamGyroData(ExternalController pad, float x, float y, long timestampNanos) {
-    updateControllerGyroData(pad, x, y, timestampNanos);
+    if (pad != null) {
+      updateControllerGyroData(pad.getDeviceId(), x, y, timestampNanos);
+    }
   }
 
   // Controller IMU entry point (non-Steam pads, including single/merged Joy-Con). Gate on the
   // active controller's switch and only accept samples from its gyro source (right half when merged).
-  private void updateControllerGyroData(ExternalController pad, float x, float y, long timestampNanos) {
-    if (pad == null || this.currentController == null) return;
-    if (!usesControllerGyro() || !isActiveGyroSource(pad)) return;
-    float seconds = controllerGyroDevice == pad.getDeviceId() && controllerGyroTimestamp != 0
+  private void updateControllerGyroData(int padDeviceId, float x, float y, long timestampNanos) {
+    if (this.currentController == null) return;
+    if (!usesControllerGyro() || !isActiveGyroSource(padDeviceId)) return;
+    float seconds = controllerGyroDevice == padDeviceId && controllerGyroTimestamp != 0
         ? (timestampNanos - controllerGyroTimestamp) / 1_000_000_000f : 0f;
     if (seconds < 0 || seconds > 0.1f) seconds = 0;
-    if (controllerGyroDevice != pad.getDeviceId()) {
+    if (controllerGyroDevice != padDeviceId) {
       controllerYaw = controllerPitch = 0;
       recenterGyroOrientation();
     }
-    controllerGyroDevice = pad.getDeviceId();
+    controllerGyroDevice = padDeviceId;
     controllerGyroTimestamp = timestampNanos;
     boolean mouseMode = isControllerGyroMouseEnabled(this.currentController);
     if (this.preferences.getBoolean("gyro_orientation_enabled", false) && !mouseMode) {
@@ -2327,6 +2460,10 @@ public class WinHandler {
   private ExternalController getPreferredGyroController() {
     if (this.currentController != null) {
       int deviceId = this.currentController.getDeviceId();
+      if (this.deviceToJoyConPair.containsKey(deviceId)) {
+        ExternalController merged = resolveMergedJoyConController(deviceId);
+        if (merged != null) return merged;
+      }
       if (this.sdlPads.containsKey(deviceId) || isMergedJoyConDeviceId(deviceId)) {
         return this.currentController;
       }
@@ -2335,16 +2472,32 @@ public class WinHandler {
           : null;
     }
     
-    // Fallback: Use the first tracked controller that is still connected
+    // Fallback: Use the first tracked controller that is still connected. Merged Joy-Con halves
+    // are never valid targets: resolve them to their virtual pad, and prefer that pad directly.
     if (!this.controllers.isEmpty()) {
         for (ExternalController controller : this.controllers.values()) {
             int deviceId = controller.getDeviceId();
+            if (isMergedJoyConDeviceId(deviceId)) {
+                return controller;
+            }
+            if (this.deviceToJoyConPair.containsKey(deviceId)) {
+                ExternalController merged = resolveMergedJoyConController(deviceId);
+                if (merged != null) return merged;
+                continue;
+            }
             if (deviceId >= 0 && android.view.InputDevice.getDevice(deviceId) != null) {
                 return controller;
             }
         }
     }
     return null;
+  }
+
+  private ExternalController resolveMergedJoyConController(int deviceId) {
+    String descriptor = this.deviceToJoyConPair.get(deviceId);
+    if (descriptor == null) return null;
+    VirtualJoyConPair pair = this.joyConPairs.get(descriptor);
+    return pair != null ? pair.merged : null;
   }
 
   private boolean canUseVirtualGamepad() {
