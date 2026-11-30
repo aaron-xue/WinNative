@@ -139,6 +139,15 @@ public class ControllerManager {
     return -1;
   }
 
+  public boolean isDeviceAssignedToOtherSlot(String deviceIdentifier, int excludeSlot) {
+    if (deviceIdentifier == null) return false;
+    for (int i = 0; i < slotAssignments.size(); i++) {
+      int key = slotAssignments.keyAt(i);
+      if (key != excludeSlot && deviceIdentifier.equals(slotAssignments.valueAt(i))) return true;
+    }
+    return false;
+  }
+
   public InputDevice getAssignedDeviceForSlot(int slotIndex) {
     String assignedIdentifier = slotAssignments.get(slotIndex);
     if (assignedIdentifier == null) return null;

@@ -7,13 +7,18 @@ import android.view.InputDevice;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.Spinner;
 import android.widget.TextView;
 import com.winlator.cmod.R;
 import com.winlator.cmod.runtime.display.winhandler.WinHandler;
 import com.winlator.cmod.runtime.input.controls.ControllerManager;
+import com.winlator.cmod.shared.android.AppUtils;
 import com.winlator.cmod.shared.ui.dialog.ContentDialog;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ControllerAssignmentDialog {
   private final ContentDialog dialog;
@@ -22,11 +27,13 @@ public class ControllerAssignmentDialog {
   private final Activity hostActivity;
 
   private final CheckBox[] checkBoxes = new CheckBox[4];
-  private final TextView[] deviceNameTextViews = new TextView[4];
-  private final Button[] assignButtons = new Button[4];
+  private final Spinner[] assignSpinners = new Spinner[4];
   private final Button[] btnMacros = new Button[4]; // <-- Button array
   private final CheckBox[] vibrateBoxes = new CheckBox[4];
   private final Button[] resetButtons = new Button[4];
+
+  // Guards onItemSelected during programmatic spinner refreshes (populateView).
+  private boolean updatingSpinners = false;
 
   private final TextView restartRequiredView;
   private final int initialPlayerCount;
@@ -154,8 +161,7 @@ public class ControllerAssignmentDialog {
 
     // Player 1
     checkBoxes[0] = view.findViewById(R.id.CBPlayer1);
-    deviceNameTextViews[0] = view.findViewById(R.id.TVPlayer1DeviceName);
-    assignButtons[0] = view.findViewById(R.id.BTNAssignP1);
+    assignSpinners[0] = view.findViewById(R.id.SPNAssignP1);
     vibrateBoxes[0] = view.findViewById(R.id.CBVibrateP1);
     resetButtons[0] = view.findViewById(R.id.BTNResetP1);
     btnMacros[0] = view.findViewById(R.id.BTNMacrosP1);
@@ -163,8 +169,7 @@ public class ControllerAssignmentDialog {
 
     // Player 2
     checkBoxes[1] = view.findViewById(R.id.CBPlayer2);
-    deviceNameTextViews[1] = view.findViewById(R.id.TVPlayer2DeviceName);
-    assignButtons[1] = view.findViewById(R.id.BTNAssignP2);
+    assignSpinners[1] = view.findViewById(R.id.SPNAssignP2);
     vibrateBoxes[1] = view.findViewById(R.id.CBVibrateP2);
     resetButtons[1] = view.findViewById(R.id.BTNResetP2);
     btnMacros[1] = view.findViewById(R.id.BTNMacrosP2);
@@ -172,8 +177,7 @@ public class ControllerAssignmentDialog {
 
     // Player 3
     checkBoxes[2] = view.findViewById(R.id.CBPlayer3);
-    deviceNameTextViews[2] = view.findViewById(R.id.TVPlayer3DeviceName);
-    assignButtons[2] = view.findViewById(R.id.BTNAssignP3);
+    assignSpinners[2] = view.findViewById(R.id.SPNAssignP3);
     vibrateBoxes[2] = view.findViewById(R.id.CBVibrateP3);
     resetButtons[2] = view.findViewById(R.id.BTNResetP3);
     btnMacros[2] = view.findViewById(R.id.BTNMacrosP3);
@@ -181,8 +185,7 @@ public class ControllerAssignmentDialog {
 
     // Player 4
     checkBoxes[3] = view.findViewById(R.id.CBPlayer4);
-    deviceNameTextViews[3] = view.findViewById(R.id.TVPlayer4DeviceName);
-    assignButtons[3] = view.findViewById(R.id.BTNAssignP4);
+    assignSpinners[3] = view.findViewById(R.id.SPNAssignP4);
     vibrateBoxes[3] = view.findViewById(R.id.CBVibrateP4);
     resetButtons[3] = view.findViewById(R.id.BTNResetP4);
     btnMacros[3] = view.findViewById(R.id.BTNMacrosP4);
@@ -191,19 +194,46 @@ public class ControllerAssignmentDialog {
 
   private void populateView() {
     controllerManager.scanForDevices();
+    List<InputDevice> devices = controllerManager.getDetectedDevices();
 
-    for (int i = 0; i < 4; i++) {
-      checkBoxes[i].setChecked(controllerManager.isSlotEnabled(i));
-      if (vibrateBoxes[i] != null) {
-        vibrateBoxes[i].setChecked(controllerManager.isVibrationEnabled(i));
+    updatingSpinners = true;
+    try {
+      for (int i = 0; i < 4; i++) {
+        checkBoxes[i].setChecked(controllerManager.isSlotEnabled(i));
+        if (vibrateBoxes[i] != null) {
+          vibrateBoxes[i].setChecked(controllerManager.isVibrationEnabled(i));
+        }
+        setupAssignSpinner(i, devices);
       }
-      InputDevice device = controllerManager.getAssignedDeviceForSlot(i);
-      deviceNameTextViews[i].setText(
-          device != null
-              ? device.getName()
-              : dialog.getContext().getString(R.string.session_gamepad_not_assigned));
-      deviceNameTextViews[i].setSelected(true);
+    } finally {
+      updatingSpinners = false;
     }
+  }
+
+  private void setupAssignSpinner(int slotIndex, List<InputDevice> devices) {
+    List<String> names = new ArrayList<>();
+    names.add(dialog.getContext().getString(R.string.session_gamepad_not_assigned));
+
+    InputDevice assigned = controllerManager.getAssignedDeviceForSlot(slotIndex);
+    String assignedIdentifier = ControllerManager.getDeviceIdentifier(assigned);
+    int selectedIndex = 0;
+
+    for (int i = 0; i < devices.size(); i++) {
+      InputDevice device = devices.get(i);
+      String identifier = ControllerManager.getDeviceIdentifier(device);
+      // Skip controllers already assigned to another player (mutual exclusion).
+      if (controllerManager.isDeviceAssignedToOtherSlot(identifier, slotIndex)
+          && !identifier.equals(assignedIdentifier)) {
+        continue;
+      }
+      names.add(device.getName());
+      if (assignedIdentifier != null && assignedIdentifier.equals(identifier)) {
+        selectedIndex = names.size() - 1;
+      }
+    }
+
+    AppUtils.setupThemedSpinner(assignSpinners[slotIndex], dialog.getContext(), names);
+    assignSpinners[slotIndex].setSelection(selectedIndex, false);
   }
 
   private void setupListeners() {
@@ -246,22 +276,24 @@ public class ControllerAssignmentDialog {
             populateView();
           });
 
-      assignButtons[i].setOnClickListener(
-          v -> {
-            String message =
-                dialog.getContext().getString(R.string.session_gamepad_press_any_button_for_player)
-                    + " "
-                    + (slotIndex + 1);
-            dialog.setMessage(message);
+      assignSpinners[i].setOnItemSelectedListener(
+          new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+              if (updatingSpinners) return;
+              if (position <= 0) {
+                controllerManager.unassignSlot(slotIndex);
+              } else {
+                List<InputDevice> devices = controllerManager.getDetectedDevices();
+                if (position - 1 < devices.size()) {
+                  controllerManager.assignDeviceToSlot(slotIndex, devices.get(position - 1));
+                }
+              }
+              populateView();
+            }
 
-            dialog.setOnControllerInputListener(
-                device -> {
-                  if (!ControllerManager.isGameController(device)) return;
-                  controllerManager.assignDeviceToSlot(slotIndex, device);
-                  dialog.setMessage(null);
-                  dialog.setOnControllerInputListener(null);
-                  populateView();
-                });
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
           });
     }
 

@@ -48,20 +48,12 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/TVPlayer1DeviceName"
+            <Spinner
+                android:id="@+id/SPNAssignP1"
+                style="@style/OtherSettingsSpinner"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:fontFamily="@font/inter"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/session_gamepad_not_assigned"
-                android:textColor="@color/settings_text_primary"
-                android:textSize="13sp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 app:layout_flexGrow="1"
                 app:layout_minWidth="0dp" />
 
@@ -89,10 +81,6 @@
                 android:layout_marginEnd="6dp"
                 android:text="@string/common_ui_reset" />
 
-            <Button
-                android:id="@+id/BTNAssignP1"
-                style="@style/SmallActionButton.Accent"
-                android:text="@string/session_gamepad_assign" />
         </com.google.android.flexbox.FlexboxLayout>
 
         <View
@@ -126,20 +114,12 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/TVPlayer2DeviceName"
+            <Spinner
+                android:id="@+id/SPNAssignP2"
+                style="@style/OtherSettingsSpinner"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:fontFamily="@font/inter"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/session_gamepad_not_assigned"
-                android:textColor="@color/settings_text_primary"
-                android:textSize="13sp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 app:layout_flexGrow="1"
                 app:layout_minWidth="0dp" />
 
@@ -167,10 +147,6 @@
                 android:layout_marginEnd="6dp"
                 android:text="@string/common_ui_reset" />
 
-            <Button
-                android:id="@+id/BTNAssignP2"
-                style="@style/SmallActionButton.Accent"
-                android:text="@string/session_gamepad_assign" />
         </com.google.android.flexbox.FlexboxLayout>
 
         <View
@@ -204,20 +180,12 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/TVPlayer3DeviceName"
+            <Spinner
+                android:id="@+id/SPNAssignP3"
+                style="@style/OtherSettingsSpinner"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:fontFamily="@font/inter"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/session_gamepad_not_assigned"
-                android:textColor="@color/settings_text_primary"
-                android:textSize="13sp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 app:layout_flexGrow="1"
                 app:layout_minWidth="0dp" />
 
@@ -245,10 +213,6 @@
                 android:layout_marginEnd="6dp"
                 android:text="@string/common_ui_reset" />
 
-            <Button
-                android:id="@+id/BTNAssignP3"
-                style="@style/SmallActionButton.Accent"
-                android:text="@string/session_gamepad_assign" />
         </com.google.android.flexbox.FlexboxLayout>
 
         <View
@@ -282,20 +246,12 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/TVPlayer4DeviceName"
+            <Spinner
+                android:id="@+id/SPNAssignP4"
+                style="@style/OtherSettingsSpinner"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:fontFamily="@font/inter"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/session_gamepad_not_assigned"
-                android:textColor="@color/settings_text_primary"
-                android:textSize="13sp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
                 app:layout_flexGrow="1"
                 app:layout_minWidth="0dp" />
 
@@ -323,10 +279,6 @@
                 android:layout_marginEnd="6dp"
                 android:text="@string/common_ui_reset" />
 
-            <Button
-                android:id="@+id/BTNAssignP4"
-                style="@style/SmallActionButton.Accent"
-                android:text="@string/session_gamepad_assign" />
         </com.google.android.flexbox.FlexboxLayout>
 
     </LinearLayout>
