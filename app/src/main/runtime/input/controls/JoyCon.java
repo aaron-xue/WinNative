@@ -124,13 +124,13 @@ public final class JoyCon {
       case SIDE_RIGHT:
         switch (scanCode) {
           case BTN_SOUTH:
-            return KeyEvent.KEYCODE_BUTTON_A;
-          case BTN_EAST:
             return KeyEvent.KEYCODE_BUTTON_B;
+          case BTN_EAST:
+            return KeyEvent.KEYCODE_BUTTON_A;
           case BTN_NORTH:
-            return KeyEvent.KEYCODE_BUTTON_Y;
-          case BTN_WEST:
             return KeyEvent.KEYCODE_BUTTON_X;
+          case BTN_WEST:
+            return KeyEvent.KEYCODE_BUTTON_Y;
           case BTN_TR:
             return KeyEvent.KEYCODE_BUTTON_R1;
           case BTN_TR2:
