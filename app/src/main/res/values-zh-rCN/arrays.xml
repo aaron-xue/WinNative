@@ -102,13 +102,6 @@
         <item>vulkan — WineD3D 的 Vulkan 后端，部分场景更快，兼容性弱于 gl</item>
         <item>gdi — GDI 软件渲染，极老 2D 游戏的最后兜底</item>
     </string-array>
-    <string-array name="help_opt_peek_limiter_descs">
-        <item>每次空取睡眠 1 毫秒</item>
-        <item>每次空取睡眠 2 毫秒</item>
-        <item>每次空取睡眠 4 毫秒</item>
-        <item>每次空取睡眠 8 毫秒</item>
-        <item>每次空取睡眠 16 毫秒（约 60Hz）</item>
-    </string-array>
     <string-array name="help_opt_zink_descriptors_descs">
         <item>自动选择最佳策略</item>
         <item>延迟分配描述符</item>

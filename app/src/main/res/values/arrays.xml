@@ -300,20 +300,6 @@
         <item>vulkan — WineD3D with Vulkan backend, faster in some cases but less compatible than gl</item>
         <item>gdi — GDI software rendering, last resort for very old 2D games</item>
     </string-array>
-    <string-array name="peek_limiter_values" translatable="false">
-        <item>1</item>
-        <item>2</item>
-        <item>4</item>
-        <item>8</item>
-        <item>16</item>
-    </string-array>
-    <string-array name="help_opt_peek_limiter_descs">
-        <item>Sleep 1 ms on an empty peek</item>
-        <item>Sleep 2 ms on an empty peek</item>
-        <item>Sleep 4 ms on an empty peek</item>
-        <item>Sleep 8 ms on an empty peek</item>
-        <item>Sleep 16 ms on an empty peek (about 60 Hz)</item>
-    </string-array>
     <string-array name="zink_descriptors_values" translatable="false">
         <item>auto</item>
         <item>lazy</item>

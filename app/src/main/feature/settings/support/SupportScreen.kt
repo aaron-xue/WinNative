@@ -325,14 +325,6 @@ private val envVarCategories = listOf(
                 type = EnvVarType.TEXT,
                 descriptionRes = R.string.help_env_winedlloverrides,
             ),
-            EnvVarInfo(
-                name = "WINE_PEEK_LIMITER",
-                type = EnvVarType.SELECT,
-                descriptionRes = R.string.help_env_wine_peek_limiter,
-                default = "0",
-                optionsValuesArray = R.array.peek_limiter_values,
-                optionsDescArray = R.array.help_opt_peek_limiter_descs,
-            ),
         ),
     ),
 )
