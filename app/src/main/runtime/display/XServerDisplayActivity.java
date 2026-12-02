@@ -11825,29 +11825,29 @@ public class XServerDisplayActivity extends FixedFontScaleAppCompatActivity
     }
 
     private void normalizeSyncEnvVars(com.winlator.cmod.runtime.wine.EnvVars envVars) {
-        envVars.remove("WINEFSYNC");
-        envVars.put("PROTON_NO_FSYNC", "1");
+        String fsyncVal = envVars.get("WINEFSYNC");
+        boolean fsyncOn = "1".equals(fsyncVal) || "true".equalsIgnoreCase(fsyncVal);
+        boolean ntSyncOff = "1".equals(envVars.get("PROTON_NO_NTSYNC"))
+                || "true".equalsIgnoreCase(envVars.get("PROTON_NO_NTSYNC"));
+        boolean kernelNtSyncOff = "1".equals(envVars.get("PROTON_NO_KERNEL_NTSYNC"))
+                || "true".equalsIgnoreCase(envVars.get("PROTON_NO_KERNEL_NTSYNC"));
 
-        String esyncVal = envVars.get("WINEESYNC");
-        boolean esyncOff = "0".equals(esyncVal) || "false".equalsIgnoreCase(esyncVal);
-        boolean ntSync = "1".equals(envVars.get("WINENTSYNC"))
-                || "1".equals(envVars.get("PROTON_USE_NTSYNC"));
-
-        if (ntSync) {
-            envVars.put("WINENTSYNC", "1");
-            envVars.put("PROTON_USE_NTSYNC", "1");
+        if (fsyncOn) {
+            envVars.put("WINEFSYNC", "1");
         } else {
-            envVars.remove("WINENTSYNC");
-            envVars.remove("PROTON_USE_NTSYNC");
+            envVars.remove("WINEFSYNC");
         }
 
-        if (esyncOff) {
-            envVars.remove("WINEESYNC");
-            envVars.remove("WINEESYNC_WINLATOR");
-            envVars.put("PROTON_NO_ESYNC", "1");
+        if (ntSyncOff) {
+            envVars.put("PROTON_NO_NTSYNC", "1");
         } else {
-            envVars.put("WINEESYNC", "1");
-            envVars.remove("PROTON_NO_ESYNC");
+            envVars.remove("PROTON_NO_NTSYNC");
+        }
+
+        if (kernelNtSyncOff) {
+            envVars.put("PROTON_NO_KERNEL_NTSYNC", "1");
+        } else {
+            envVars.remove("PROTON_NO_KERNEL_NTSYNC");
         }
     }
 

@@ -159,31 +159,38 @@ DXVK 的 HUD（屏显信息），用于 DirectX→Vulkan 转换的调试和性�
 
 ---
 
-## Wine 同步（Esync / NTsync）
+## Wine 同步（Fsync / NTsync）
 
-### WINEESYNC
+### WINEFSYNC
 | 属性 | 值 |
 |------|-----|
 | 类型 | 复选框 |
 | 默认 | `0` |
 | 启用值 | `1` |
 
-启用 Wine 的 Esync（Eventfd Synchronization），将 Wine 的同步对象重定向到 Linux eventfd，大幅减少多线程游戏的同步开销，提升性能。如果游戏创建大量线程后崩溃，可尝试禁用此项。
-
-> ⚠️ **与 WINENTSYNC 互斥**，不要同时启用。
+启用 Wine 的 Fsync（Futex Synchronization），将 Wine 的同步对象重定向到 Linux futex，大幅减少多线程游戏的同步开销，提升性能。NTsync 可用时优先于 Fsync，二者互斥；若游戏创建大量线程后崩溃，可尝试禁用此项。
 
 ---
 
-### WINENTSYNC
+### PROTON_NO_NTSYNC
 | 属性 | 值 |
 |------|-----|
 | 类型 | 复选框 |
 | 默认 | `0` |
 | 启用值 | `1` |
 
-启用 Wine 的 NTsync（NT Synchronization），一种更新的同步机制，在 Esync 基础上提供更精确的 Windows NT 同步语义。
+设为 `1` 时完全禁用 NTsync（NT Synchronization），包括内核驱动与 userspace 后端。NTsync 默认自动启用（内核 `/dev/ntsync` 优先，失败时回退到 userspace 后端），仅在游戏因 NTsync 出现异常时启用此项。
 
-> ⚠️ **与 WINEESYNC 互斥**，不要同时启用。
+---
+
+### PROTON_NO_KERNEL_NTSYNC
+| 属性 | 值 |
+|------|-----|
+| 类型 | 复选框 |
+| 默认 | `0` |
+| 启用值 | `1` |
+
+设为 `1` 时跳过内核 NTsync 驱动（`/dev/ntsync`），强制使用 userspace 后端。用于两种后端的 A/B 对比测试。
 
 ---
 

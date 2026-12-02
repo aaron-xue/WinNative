@@ -185,8 +185,8 @@ class SessionRecordingController(
         val gfxConfig = container?.graphicsDriverConfig?.lowercase().orEmpty()
         if (gfxConfig.contains("fsr")) flags = flags or PerfDigest.FLAG_FSR_ENABLED
         val env = container?.envVars?.lowercase().orEmpty()
-        if (env.contains("wineesync=1") || env.contains("wineesync_winlator=1")) {
-            flags = flags or PerfDigest.FLAG_ESYNC_ENABLED
+        if (env.contains("winefsync=1")) {
+            flags = flags or PerfDigest.FLAG_FSYNC_ENABLED
         }
         return flags
     }

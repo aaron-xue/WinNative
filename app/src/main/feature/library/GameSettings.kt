@@ -4187,12 +4187,16 @@ private fun VariablesSection(
     LaunchedEffect(Unit) {
         val current = state.envVars.value.toMutableList()
         var changed = false
-        if (current.none { it.key == "WINEESYNC" }) {
-            current.add(EnvVarItem("WINEESYNC", "1"))
+        if (current.none { it.key == "WINEFSYNC" }) {
+            current.add(EnvVarItem("WINEFSYNC", "0"))
             changed = true
         }
-        if (current.none { it.key == "WINENTSYNC" }) {
-            current.add(EnvVarItem("WINENTSYNC", "0"))
+        if (current.none { it.key == "PROTON_NO_NTSYNC" }) {
+            current.add(EnvVarItem("PROTON_NO_NTSYNC", "0"))
+            changed = true
+        }
+        if (current.none { it.key == "PROTON_NO_KERNEL_NTSYNC" }) {
+            current.add(EnvVarItem("PROTON_NO_KERNEL_NTSYNC", "0"))
             changed = true
         }
         if (changed) {

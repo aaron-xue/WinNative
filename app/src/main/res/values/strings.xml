@@ -2717,7 +2717,7 @@ Installed path:
     <string name="settings_help_env_vars_options">Options</string>
     <string name="help_env_cat_graphics">Graphics / Rendering</string>
     <string name="help_env_cat_vulkan">Vulkan / DXVK / VKD3D</string>
-    <string name="help_env_cat_sync">Wine Sync (Esync / NTsync)</string>
+    <string name="help_env_cat_sync">Wine Sync (Fsync / NTsync)</string>
     <string name="help_env_cat_adreno">Adreno GPU / Turnip Driver</string>
     <string name="help_env_cat_audio">Wine Audio</string>
     <string name="help_env_cat_compat">Wine Compatibility / Other</string>
@@ -2731,8 +2731,13 @@ Installed path:
     <string name="help_env_dxvk_hud">DXVK HUD (heads-up display) for debugging and monitoring DirectX→Vulkan translation performance.</string>
     <string name="help_env_dxvk_disable_timeline_semaphores">Disables DXVK from using Vulkan Timeline Semaphores. On some GPU drivers this can fix synchronization issues.</string>
     <string name="help_env_vkd3d_shader_model">Overrides the shader model version reported by VKD3D (Direct3D 12→Vulkan).</string>
-    <string name="help_env_wineesync">Enables Wine Esync (Eventfd Synchronization), redirecting Wine sync objects to Linux eventfd, greatly reducing multi-threaded game overhead. ⚠️ Mutually exclusive with WINENTSYNC.</string>
-    <string name="help_env_winentsync">Enables Wine NTsync (NT Synchronization), a newer sync mechanism providing more accurate Windows NT sync semantics. ⚠️ Mutually exclusive with WINEESYNC.</string>
+    <string name="help_env_winefsync">Enables Wine Fsync (Futex Synchronization), redirecting Wine sync objects to Linux futexes, greatly reducing multi-threaded game overhead.</string>
+    <string name="help_env_proton_no_ntsync">Set to 1 to fully disable NTsync (NT Synchronization), both the kernel driver and the userspace backend. NTsync is enabled automatically by default; use this only when a game misbehaves.</string>
+    <string name="help_env_proton_no_kernel_ntsync">Set to 1 to skip the kernel NTsync driver (/dev/ntsync) and force the userspace backend. Intended for A/B testing of the two backends.</string>
+    <string name="help_opt_proton_no_ntsync_off">Keep NTsync enabled (default)</string>
+    <string name="help_opt_proton_no_ntsync_on">Disable NTsync</string>
+    <string name="help_opt_proton_no_kernel_ntsync_off">Allow kernel driver (default)</string>
+    <string name="help_opt_proton_no_kernel_ntsync_on">Force userspace backend</string>
     <string name="help_env_wine_fast_yield">Controls Wine thread yielding behavior. Set to 1 to use fast yield, improving performance in some multi-core scenarios.</string>
     <string name="help_env_tu_debug">Turnip Vulkan driver debug flags (primarily for Qualcomm Adreno GPUs).</string>
     <string name="help_env_fd_dev_features">Controls Freedreno device features.</string>

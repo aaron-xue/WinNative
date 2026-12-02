@@ -185,9 +185,9 @@ private val envVarCategories = listOf(
         titleRes = R.string.help_env_cat_sync,
         envVars = listOf(
             EnvVarInfo(
-                name = "WINEESYNC",
+                name = "WINEFSYNC",
                 type = EnvVarType.CHECKBOX,
-                descriptionRes = R.string.help_env_wineesync,
+                descriptionRes = R.string.help_env_winefsync,
                 default = "0",
                 options = listOf(
                     EnvVarOption("0", R.string.help_opt_disable),
@@ -195,13 +195,23 @@ private val envVarCategories = listOf(
                 ),
             ),
             EnvVarInfo(
-                name = "WINENTSYNC",
+                name = "PROTON_NO_NTSYNC",
                 type = EnvVarType.CHECKBOX,
-                descriptionRes = R.string.help_env_winentsync,
+                descriptionRes = R.string.help_env_proton_no_ntsync,
                 default = "0",
                 options = listOf(
-                    EnvVarOption("0", R.string.help_opt_disable),
-                    EnvVarOption("1", R.string.help_opt_enable),
+                    EnvVarOption("0", R.string.help_opt_proton_no_ntsync_off),
+                    EnvVarOption("1", R.string.help_opt_proton_no_ntsync_on),
+                ),
+            ),
+            EnvVarInfo(
+                name = "PROTON_NO_KERNEL_NTSYNC",
+                type = EnvVarType.CHECKBOX,
+                descriptionRes = R.string.help_env_proton_no_kernel_ntsync,
+                default = "0",
+                options = listOf(
+                    EnvVarOption("0", R.string.help_opt_proton_no_kernel_ntsync_off),
+                    EnvVarOption("1", R.string.help_opt_proton_no_kernel_ntsync_on),
                 ),
             ),
             EnvVarInfo(

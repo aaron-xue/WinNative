@@ -2460,7 +2460,7 @@
     <string name="settings_help_env_vars_options">可选值</string>
     <string name="help_env_cat_graphics">图形 / 渲染 (Graphics / Rendering)</string>
     <string name="help_env_cat_vulkan">Vulkan / DXVK / VKD3D</string>
-    <string name="help_env_cat_sync">Wine 同步 (Esync / NTsync)</string>
+    <string name="help_env_cat_sync">Wine 同步 (Fsync / NTsync)</string>
     <string name="help_env_cat_adreno">Adreno GPU / Turnip 驱动</string>
     <string name="help_env_cat_audio">Wine 音频 (Audio)</string>
     <string name="help_env_cat_compat">Wine 兼容性 / 其他 (Compatibility / Other)</string>
@@ -2474,8 +2474,13 @@
     <string name="help_env_dxvk_hud">DXVK 的 HUD（屏显信息），用于 DirectX→Vulkan 转换的调试和性能监控。</string>
     <string name="help_env_dxvk_disable_timeline_semaphores">禁用 DXVK 使用 Vulkan 时间线信号量（Timeline Semaphores）。在某些 GPU 驱动上可能修复同步问题。</string>
     <string name="help_env_vkd3d_shader_model">覆盖 VKD3D（Direct3D 12→Vulkan）报告的着色器模型版本。</string>
-    <string name="help_env_wineesync">启用 Wine 的 Esync（Eventfd Synchronization），将 Wine 的同步对象重定向到 Linux eventfd，大幅减少多线程游戏的同步开销，提升性能。⚠️ 与 WINENTSYNC 互斥。</string>
-    <string name="help_env_winentsync">启用 Wine 的 NTsync（NT Synchronization），一种更新的同步机制，在 Esync 基础上提供更精确的 Windows NT 同步语义。⚠️ 与 WINEESYNC 互斥。</string>
+    <string name="help_env_winefsync">启用 Wine 的 Fsync（Futex Synchronization），将 Wine 的同步对象重定向到 Linux futex，大幅减少多线程游戏的同步开销，提升性能。</string>
+    <string name="help_env_proton_no_ntsync">设为 1 时完全禁用 NTsync（NT Synchronization），包括内核驱动与 userspace 后端。NTsync 默认自动启用，仅在游戏因 NTsync 出现异常时使用。</string>
+    <string name="help_env_proton_no_kernel_ntsync">设为 1 时跳过内核 NTsync 驱动（/dev/ntsync），强制使用 userspace 后端。用于两种后端的 A/B 对比测试。</string>
+    <string name="help_opt_proton_no_ntsync_off">保持 NTsync 启用（默认）</string>
+    <string name="help_opt_proton_no_ntsync_on">禁用 NTsync</string>
+    <string name="help_opt_proton_no_kernel_ntsync_off">允许内核驱动（默认）</string>
+    <string name="help_opt_proton_no_kernel_ntsync_on">强制 userspace 后端</string>
     <string name="help_env_wine_fast_yield">控制 Wine 的线程让步行为。设置为 1 时使用快速让步机制，能改善某些多核场景下的性能。</string>
     <string name="help_env_tu_debug">Turnip Vulkan 驱动调试标志（主要用于高通 Adreno GPU）。</string>
     <string name="help_env_fd_dev_features">控制 Freedreno 设备特性。</string>

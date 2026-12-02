@@ -151,7 +151,7 @@ data class PerfDigest(
         const val FLAG_DXVK_ENABLED: Int = 0x02
         const val FLAG_FSR_ENABLED: Int = 0x04
         const val FLAG_VKD3D_ENABLED: Int = 0x08
-        const val FLAG_ESYNC_ENABLED: Int = 0x10
+        const val FLAG_FSYNC_ENABLED: Int = 0x10
         const val FLAG_GYRO_ENABLED: Int = 0x20
 
         /**
