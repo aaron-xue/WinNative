@@ -142,17 +142,11 @@ import com.winlator.cmod.shared.ui.toast.WinToast
 import com.winlator.cmod.shared.android.FixedFontScaleFragmentActivity
 import com.winlator.cmod.shared.android.LandscapeOnlyActivity
 import com.winlator.cmod.shared.ui.widget.chasingBorder
-import com.winlator.cmod.feature.retro.RetroBiosImport
-import com.winlator.cmod.feature.retro.RetroBundle
-import com.winlator.cmod.feature.retro.RetroConsoleBundleGroup
-import com.winlator.cmod.feature.retro.RetroCoreManager
-import com.winlator.cmod.feature.retro.RetroSystems
 import com.winlator.cmod.shared.theme.WinNativeTheme
 import com.winlator.cmod.shared.ui.dialog.WinNativeComposeDialogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.citron.citron_emu.wn.CitronBootstrap
 import org.json.JSONArray
 import java.io.File
 import java.util.Locale
@@ -238,7 +232,7 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
         private const val EXTRA_RETURN_TO_CALLER = "return_to_caller"
         private const val KEY_SETUP_COMPLETE = "setup_complete"
         private const val KEY_RECOMMENDED_COMPONENTS_DONE = "recommended_components_done"
-        private const val LAST_PAGE = 2
+        private const val LAST_PAGE = 1
         private const val KEY_DRIVERS_VISITED = "drivers_visited"
         private const val KEY_DEFAULT_X86_CONTAINER_ID = "default_x86_container_id"
         private const val KEY_DEFAULT_ARM64_CONTAINER_ID = "default_arm64_container_id"
@@ -1853,7 +1847,6 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
             when (page) {
                 0 -> stringResource(R.string.setup_wizard_required_access)
                 1 -> stringResource(R.string.setup_wizard_select_components)
-                2 -> stringResource(R.string.setup_wizard_containers)
                 else -> ""
             }
         val canGoNext =
@@ -2170,7 +2163,6 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
                             when (targetPage) {
                                 0 -> PagePermissions(isCompact)
                                 1 -> PageAdvancedComponents(isCompact)
-                                2 -> PageRetroConsoles()
                             }
                         }
                     }
@@ -3234,285 +3226,6 @@ class SetupWizardActivity : FixedFontScaleFragmentActivity(), LandscapeOnlyActiv
             }
         }
     }
-
-    @Composable
-    private fun PageRetroConsoles() {
-        val scope = rememberCoroutineScope()
-        var refresh by remember { mutableIntStateOf(0) }
-        // Only offer the Switch importers when the installed console bundle really
-        // carries the Switch native runtime.
-        val switchReady =
-            remember(refresh) {
-                RetroBundle.isInstalled(this@SetupWizardActivity) &&
-                    CitronBootstrap.areSwitchLibsAvailable(this@SetupWizardActivity)
-            }
-        LaunchedEffect(Unit) { setTabCount(0) }
-
-        // Echo back what is already installed; reloaded from disk after every import.
-        var ps1Bios by remember { mutableStateOf<List<String>>(emptyList()) }
-        var ps2Bios by remember { mutableStateOf<List<String>>(emptyList()) }
-        var switchKeys by remember { mutableStateOf<List<String>>(emptyList()) }
-        var firmwareCount by remember { mutableIntStateOf(0) }
-        LaunchedEffect(refresh) {
-            val data =
-                withContext(Dispatchers.IO) {
-                    val dir = RetroCoreManager.systemDir(this@SetupWizardActivity)
-                    arrayOf(
-                        RetroSystems.PSX.biosFiles.filter { File(dir, it).isFile },
-                        RetroBiosImport.installedPs2BiosLabels(this@SetupWizardActivity),
-                        RetroBiosImport.installedSwitchKeys(this@SetupWizardActivity),
-                        RetroBiosImport.installedSwitchFirmwareCount(this@SetupWizardActivity),
-                    )
-                }
-            ps1Bios = data[0] as List<String>
-            ps2Bios = data[1] as List<String>
-            switchKeys = data[2] as List<String>
-            firmwareCount = data[3] as Int
-        }
-
-        val importPs1Bios: () -> Unit = {
-            DirectoryPickerDialog.showFile(
-                activity = this,
-                title = getString(R.string.retro_scr_import_ps1_bios),
-                allowedExtensions = setOf("bin"),
-            ) { path ->
-                scope.launch {
-                    val result =
-                        withContext(Dispatchers.IO) {
-                            RetroBiosImport.importFromUri(this@SetupWizardActivity, Uri.fromFile(File(path)))
-                        }
-                    result
-                        .onSuccess {
-                            WinToast.show(this@SetupWizardActivity, getString(R.string.retro_scr_bios_imported, it))
-                        }
-                        .onFailure {
-                            WinToast.show(
-                                this@SetupWizardActivity,
-                                it.message ?: getString(R.string.retro_scr_invalid_bios_file),
-                            )
-                        }
-                    refresh++
-                }
-            }
-        }
-
-        val importPs2Bios: () -> Unit = {
-            DirectoryPickerDialog.showFile(
-                activity = this,
-                title = getString(R.string.retro_scr_import_ps2_bios),
-                allowedExtensions = setOf("bin"),
-            ) { path ->
-                scope.launch {
-                    val result =
-                        withContext(Dispatchers.IO) {
-                            RetroBiosImport.importPs2FromUri(this@SetupWizardActivity, Uri.fromFile(File(path)))
-                        }
-                    result
-                        .onSuccess {
-                            WinToast.show(this@SetupWizardActivity, getString(R.string.retro_scr_ps2_bios_imported, it))
-                        }
-                        .onFailure {
-                            WinToast.show(
-                                this@SetupWizardActivity,
-                                it.message ?: getString(R.string.retro_scr_invalid_ps2_bios_file),
-                            )
-                        }
-                    refresh++
-                }
-            }
-        }
-
-        val importSwitchKeys: () -> Unit = {
-            DirectoryPickerDialog.showFile(
-                activity = this,
-                title = getString(R.string.retro_scr_import_switch_keys),
-                allowedExtensions = setOf("keys"),
-            ) { path ->
-                scope.launch {
-                    val result =
-                        withContext(Dispatchers.IO) {
-                            RetroBiosImport.importSwitchKeysFromUri(this@SetupWizardActivity, Uri.fromFile(File(path)))
-                        }
-                    result
-                        .onSuccess {
-                            WinToast.show(this@SetupWizardActivity, getString(R.string.retro_scr_switch_keys_imported, it))
-                        }
-                        .onFailure {
-                            WinToast.show(
-                                this@SetupWizardActivity,
-                                it.message ?: getString(R.string.retro_scr_invalid_switch_keys_file),
-                            )
-                        }
-                    refresh++
-                }
-            }
-        }
-
-        val importSwitchFirmware: () -> Unit = {
-            DirectoryPickerDialog.showFile(
-                activity = this,
-                title = getString(R.string.retro_scr_import_switch_firmware),
-                allowedExtensions = setOf("zip"),
-            ) { path ->
-                scope.launch {
-                    val loading =
-                        WinNativeComposeDialogs.showLoading(
-                            this@SetupWizardActivity,
-                            getString(R.string.retro_scr_importing_switch_firmware),
-                        )
-                    val result =
-                        withContext(Dispatchers.IO) {
-                            RetroBiosImport.importSwitchFirmwareFromUri(this@SetupWizardActivity, Uri.fromFile(File(path)))
-                        }
-                    loading?.dismiss()
-                    result
-                        .onSuccess {
-                            WinToast.show(this@SetupWizardActivity, getString(R.string.retro_scr_switch_firmware_imported, it))
-                            if (RetroBiosImport.installedSwitchKeys(this@SetupWizardActivity).isEmpty()) {
-                                WinToast.show(this@SetupWizardActivity, getString(R.string.retro_scr_switch_firmware_keys_warning))
-                            }
-                        }
-                        .onFailure {
-                            WinToast.show(
-                                this@SetupWizardActivity,
-                                it.message ?: getString(R.string.retro_scr_invalid_switch_firmware_file),
-                            )
-                        }
-                    refresh++
-                }
-            }
-        }
-
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            RetroConsoleBundleGroup(refreshKey = refresh, onChanged = { refresh++ })
-
-            RetroImportCard(
-                title = stringResource(R.string.setup_wizard_retro_bios_group),
-                hint = stringResource(R.string.setup_wizard_retro_bios_hint),
-                statusLines =
-                    listOf(
-                        stringResource(R.string.retro_scr_installed) to
-                            if (ps1Bios.isEmpty()) {
-                                stringResource(R.string.retro_scr_none_ps1_bios)
-                            } else {
-                                ps1Bios.joinToString(", ")
-                            },
-                        stringResource(R.string.retro_scr_installed) to
-                            if (ps2Bios.isEmpty()) {
-                                stringResource(R.string.retro_scr_none_ps2_bios)
-                            } else {
-                                ps2Bios.joinToString(", ")
-                            },
-                    ),
-            ) {
-                CompactInstallButton(
-                    label = stringResource(R.string.retro_scr_import_ps1_bios),
-                    enabled = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = importPs1Bios,
-                )
-                CompactInstallButton(
-                    label = stringResource(R.string.retro_scr_import_ps2_bios),
-                    enabled = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = importPs2Bios,
-                )
-            }
-
-            if (switchReady) {
-                RetroImportCard(
-                    title = stringResource(R.string.setup_wizard_retro_switch_group),
-                    hint = stringResource(R.string.setup_wizard_retro_switch_hint),
-                    statusLines =
-                        listOf(
-                            stringResource(R.string.retro_scr_installed) to
-                                if (switchKeys.isEmpty()) {
-                                    stringResource(R.string.retro_scr_none_switch_keys)
-                                } else {
-                                    switchKeys.joinToString(", ")
-                                },
-                            stringResource(R.string.retro_scr_installed) to
-                                if (firmwareCount == 0) {
-                                    stringResource(R.string.retro_scr_no_switch_firmware)
-                                } else {
-                                    getString(R.string.retro_scr_switch_firmware_installed, firmwareCount)
-                                },
-                        ),
-                ) {
-                    CompactInstallButton(
-                        label = stringResource(R.string.retro_scr_import_switch_keys),
-                        enabled = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = importSwitchKeys,
-                    )
-                    CompactInstallButton(
-                        label = stringResource(R.string.retro_scr_import_switch_firmware),
-                        enabled = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = importSwitchFirmware,
-                    )
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun RetroImportCard(
-        title: String,
-        hint: String,
-        statusLines: List<Pair<String, String>> = emptyList(),
-        buttons: @Composable RowScope.() -> Unit,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color.White.copy(alpha = SetupGlassSurfaceAlpha), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = SetupGlassBorderAlpha), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = title,
-                color = Color(0xFFE6EDF3),
-                fontFamily = InterFont,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-            )
-            Text(
-                text = hint,
-                color = Color(0xFF8B949E),
-                fontFamily = InterFont,
-                fontSize = 11.sp,
-            )
-            statusLines.forEach { (label, value) ->
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = Color(0xFF8B949E), fontFamily = InterFont, fontSize = 11.sp)) {
-                            append("$label: ")
-                        }
-                        withStyle(SpanStyle(color = Color(0xFFE6EDF3), fontFamily = InterFont, fontSize = 11.sp)) {
-                            append(value)
-                        }
-                    },
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                content = buttons,
-            )
-        }
-    }
-
 
     @Composable
     private fun WizardActionCard(

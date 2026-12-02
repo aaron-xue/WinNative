@@ -793,7 +793,6 @@ internal fun UnifiedActivity.AddCustomGameDialog(
     var selectedExePath by remember { mutableStateOf<String?>(null) }
     var gameName by remember { mutableStateOf("") }
     var gameFolder by remember { mutableStateOf<String?>(null) }
-    var retroSystem by remember { mutableStateOf<com.winlator.cmod.feature.retro.RetroSystem?>(null) }
     var itemType by remember { mutableStateOf(LibraryItemType.GAME) }
     var isAdding by remember { mutableStateOf(false) }
     var nameEditing by remember { mutableStateOf(false) }
@@ -810,48 +809,17 @@ internal fun UnifiedActivity.AddCustomGameDialog(
     val registry = remember { PaneNavRegistry() }
     val addEnabled =
         selectedExePath != null && gameName.isNotBlank() && !isAdding &&
-            (retroSystem != null || gameFolder != null)
-    val doAdd: () -> Unit = addGate@{
-        // Retro games need the console-cores bundle; Switch games additionally need the
-        // Switch native runtime inside it. Block the add with a hint when either is missing.
-        val gateRetro = retroSystem
-        val blockReason: Int? =
-            when {
-                gateRetro != null &&
-                    !com.winlator.cmod.feature.retro.RetroBundle.isInstalled(context) ->
-                    R.string.retro_bundle_required
-                gateRetro?.id == com.winlator.cmod.feature.retro.RetroSystems.SWITCH.id &&
-                    !org.citron.citron_emu.wn.CitronBootstrap.areSwitchLibsAvailable(context) ->
-                    R.string.retro_scr_switch_runtime_missing
-                gateRetro?.id == com.winlator.cmod.feature.retro.RetroSystems.SWITCH.id &&
-                    com.winlator.cmod.feature.retro.RetroBiosImport.installedSwitchKeys(context).isEmpty() ->
-                    R.string.retro_scr_switch_keys_required
-                else -> null
-            }
-        if (blockReason != null) {
-            com.winlator.cmod.shared.ui.toast.WinToast.show(
-                context,
-                context.getString(blockReason),
-                android.widget.Toast.LENGTH_LONG,
-            )
-            return@addGate
-        }
+            gameFolder != null
+    val doAdd: () -> Unit = {
         isAdding = true
-        val chosenRetro = retroSystem
         val chosenType = itemType
         val name = gameName.trim()
         val chosenShortcutCover = shortcutCoverFile
         scope.launch(Dispatchers.IO) {
-            val added =
-                when {
-                    chosenRetro != null ->
-                        com.winlator.cmod.feature.retro.RetroShortcuts
-                            .create(context, name, selectedExePath!!, chosenRetro, coverArtFile, chosenShortcutCover)
-                    else -> {
-                        addCustomGame(context, name, selectedExePath!!, gameFolder!!, coverArtFile, chosenShortcutCover, type = chosenType)
-                        true
-                    }
-                }
+            val added = run {
+                addCustomGame(context, name, selectedExePath!!, gameFolder!!, coverArtFile, chosenShortcutCover, type = chosenType)
+                true
+            }
             withContext(Dispatchers.Main) {
                 isAdding = false
                 if (added) {
@@ -884,14 +852,8 @@ internal fun UnifiedActivity.AddCustomGameDialog(
                 withContext(kotlinx.coroutines.Dispatchers.Main) {
                     result.onSuccess { parsed ->
                         selectedExePath = parsed.exeFile.absolutePath
-                        val detectedRetro = com.winlator.cmod.feature.retro.RetroSystems.detectForFile(parsed.exeFile.absolutePath)
-                        retroSystem = detectedRetro
                         gameFolder =
-                            if (detectedRetro != null) {
-                                parsed.exeFile.parent
-                            } else {
-                                LibraryShortcutUtils.detectCustomGameFolder(parsed.exeFile.absolutePath)
-                            }
+                            LibraryShortcutUtils.detectCustomGameFolder(parsed.exeFile.absolutePath)
                         gameName = parsed.name
                         coverArtFile = parsed.coverFile
                         shortcutCoverFile = parsed.shortcutFile
@@ -912,9 +874,8 @@ internal fun UnifiedActivity.AddCustomGameDialog(
             return
         }
 
-        val detectedRetro = com.winlator.cmod.feature.retro.RetroSystems.detectForFile(path)
         val launchable = ext in DirectoryPickerDialog.ExecutableExtensions
-        if (!file.isFile || (!launchable && detectedRetro == null)) {
+        if (!file.isFile || !launchable) {
             com.winlator.cmod.shared.ui.toast.WinToast.show(
                 context,
                 R.string.common_ui_select_valid_executable,
@@ -924,65 +885,9 @@ internal fun UnifiedActivity.AddCustomGameDialog(
         }
 
         selectedExePath = path
-        retroSystem = detectedRetro
-        gameFolder =
-            if (detectedRetro != null) {
-                file.parent
-            } else {
-                LibraryShortcutUtils.detectCustomGameFolder(path)
-            }
+        gameFolder = LibraryShortcutUtils.detectCustomGameFolder(path)
         if (gameName.isBlank()) {
-            gameName =
-                if (detectedRetro != null) {
-                    java.io
-                        .File(path)
-                        .nameWithoutExtension
-                        .replace("_", " ")
-                        .replace("-", " ")
-                } else {
-                    LibraryShortcutUtils.suggestCustomGameName(path)
-                }
-        }
-
-        // Switch NSP/XCI/NCA/NRO: scrape the real title + cover art directly from the
-        // file via the native GameMetadata bridge (reads control.nacp + icon_*.dat).
-        // Without this the game would only get the raw filename and no artwork.
-        if (detectedRetro?.id == com.winlator.cmod.feature.retro.RetroSystems.SWITCH.id) {
-            val autoName = gameName
-            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val scraped = runCatching {
-                    if (!org.citron.citron_emu.wn.CitronBootstrap.ensureNativeForMetadata(context)) {
-                        return@runCatching null
-                    }
-                    if (!org.citron.citron_emu.utils.GameMetadata.getIsValid(path)) {
-                        return@runCatching null
-                    }
-                    val title = runCatching {
-                        org.citron.citron_emu.utils.GameMetadata.getTitle(path)
-                    }.getOrNull()?.takeIf { it.isNotBlank() }
-                    val coverFile = runCatching {
-                        val bytes = org.citron.citron_emu.utils.GameMetadata.getIcon(path)
-                        if (bytes.isEmpty()) {
-                            null
-                        } else {
-                            val artworkDir =
-                                java.io.File(context.filesDir, "artwork").apply { mkdirs() }
-                            java.io.File(artworkDir, "switch_${path.hashCode()}.jpg")
-                                .apply { writeBytes(bytes) }
-                        }
-                    }.getOrNull()
-                    title to coverFile
-                }.getOrNull()
-                withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (scraped != null) {
-                        val (title, coverFile) = scraped
-                        // Only replace the auto-derived filename if the user hasn't typed
-                        // a custom name, and only fill cover art if none was set yet.
-                        if (title != null && gameName == autoName) gameName = title
-                        if (coverFile != null && coverArtFile == null) coverArtFile = coverFile
-                    }
-                }
-            }
+            gameName = LibraryShortcutUtils.suggestCustomGameName(path)
         }
     }
 
@@ -1044,8 +949,7 @@ internal fun UnifiedActivity.AddCustomGameDialog(
                                                                 android.os.Environment.DIRECTORY_DOWNLOADS,
                                                             ).absolutePath,
                                                 title = getString(R.string.common_ui_select_executable),
-                                                allowedExtensions = DirectoryPickerDialog.ExecutableExtensions +
-                                                    com.winlator.cmod.feature.retro.RetroSystems.allExtensions,
+                                                allowedExtensions = DirectoryPickerDialog.ExecutableExtensions,
                                                 dimAmount = 0.5f,
                                                 preserveBackdropBlur = true,
                                                 extraRoots = driveRoots(includeInternal = true),
@@ -1106,102 +1010,34 @@ internal fun UnifiedActivity.AddCustomGameDialog(
 
                             Spacer(Modifier.height(8.dp))
 
-                            if (retroSystem == null) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        stringResource(R.string.library_games_type),
-                                        color = TextSecondary,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(R.string.library_games_type),
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                LibraryItemType.entries.forEach { candidate ->
+                                    Spacer(Modifier.width(6.dp))
+                                    DrawerFilterButton(
+                                        label =
+                                            stringResource(
+                                                when (candidate) {
+                                                    LibraryItemType.GAME -> R.string.library_games_type_game
+                                                    LibraryItemType.APPLICATION -> R.string.library_games_type_app
+                                                },
+                                            ),
+                                        checked = itemType == candidate,
                                         fontSize = 11.sp,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    LibraryItemType.entries.forEach { candidate ->
-                                        Spacer(Modifier.width(6.dp))
-                                        DrawerFilterButton(
-                                            label =
-                                                stringResource(
-                                                    when (candidate) {
-                                                        LibraryItemType.GAME -> R.string.library_games_type_game
-                                                        LibraryItemType.APPLICATION -> R.string.library_games_type_app
-                                                    },
-                                                ),
-                                            checked = itemType == candidate,
-                                            fontSize = 11.sp,
-                                        ) { itemType = candidate }
-                                    }
+                                    ) { itemType = candidate }
                                 }
-
-                                Spacer(Modifier.height(8.dp))
                             }
 
-                            if (retroSystem != null) {
-                                val activeRetroSystem = retroSystem
-                                var consoleMenuOpen by remember { mutableStateOf(false) }
-                                Box {
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Color.White.copy(alpha = 0.05f))
-                                                .paneNavItem(
-                                                    cornerRadius = 10.dp,
-                                                    tapToSelect = true,
-                                                    onActivate = { consoleMenuOpen = true },
-                                                ).clickable { consoleMenuOpen = true }
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.SportsEsports,
-                                            contentDescription = null,
-                                            tint = StatusOnline.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Console", color = TextSecondary, fontSize = 9.sp)
-                                            Text(
-                                                activeRetroSystem?.displayName ?: "",
-                                                color = TextPrimary,
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Icon(
-                                            Icons.Outlined.Edit,
-                                            contentDescription = stringResource(R.string.common_ui_change),
-                                            tint = Accent,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = consoleMenuOpen,
-                                        onDismissRequest = { consoleMenuOpen = false },
-                                        containerColor = Color(0xFF1C232E),
-                                    ) {
-                                        com.winlator.cmod.feature.retro.RetroSystems.ALL.forEach { candidate ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        candidate.displayName,
-                                                        color =
-                                                            if (candidate.id == activeRetroSystem?.id) Accent else TextPrimary,
-                                                        fontSize = 12.sp,
-                                                    )
-                                                },
-                                                onClick = {
-                                                    retroSystem = candidate
-                                                    consoleMenuOpen = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
+                            Spacer(Modifier.height(8.dp))
+
                             // Game folder — single compact row
                             Row(
                                 modifier =
@@ -1260,7 +1096,6 @@ internal fun UnifiedActivity.AddCustomGameDialog(
                                         modifier = Modifier.size(14.dp),
                                     )
                                 }
-                            }
                             }
                         }
                     }

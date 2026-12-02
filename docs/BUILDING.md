@@ -69,29 +69,3 @@ Gradle tasks follow the usual `assemble<Branding><AndroidApi><BuildType>` patter
 lands in `app/build/outputs/apk/<branding><androidApi>/<buildType>/`. The default (`legacy`)
 variant is what the CI release pipeline builds, e.g. `assembleStandardLegacyDebug` produces
 `app/build/outputs/apk/standardLegacy/debug/standardLegacy.apk`.
-
-## Retro console cores
-
-The APK carries no retro console cores. Each core is built from its own fork under the
-[WinNative-Emu](https://github.com/WinNative-Emu) org, and
-[Retro-Consoles](https://github.com/WinNative-Emu/Retro-Consoles) packs every core plus the
-Dolphin and ARMSX2 runtime data into one `retro-consoles.tzst`. The app downloads and verifies
-it on demand from **Settings > Retro > Download console cores**, so a core update does not need
-an app release.
-
-To change a core, change its fork and re-run the Retro-Consoles bundle workflow. Nothing in this
-repository needs to be rebuilt for a core-only change.
-
-The `:armsx2` and `:dolphin` Gradle modules in this repository are the Android host front-ends
-for the PlayStation 2 and GameCube/Wii emulators, not the emulators themselves. How the fork
-produces each native core is documented in [`armsx2/UPSTREAM.md`](../armsx2/UPSTREAM.md) and
-[`cores/DOLPHIN_EMBED.md`](../cores/DOLPHIN_EMBED.md).
-
-## The libretro frontend
-
-WinNative links against a prebuilt `libretrodroid.aar` rather than building the frontend here.
-It is published from the `winnative` branch of
-[WinNative-Emu/LibretroDroid](https://github.com/WinNative-Emu/LibretroDroid), and the exact
-build shipped by any given APK is pinned by release tag and SHA-256 in
-`tools/libretrodroid.version`. See [EMULATOR_CREDITS.md](../EMULATOR_CREDITS.md) for the
-corresponding-source statement that goes with it.

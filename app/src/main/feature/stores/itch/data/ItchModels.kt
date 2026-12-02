@@ -130,7 +130,6 @@ data class ItchFacet(
                 ItchFacet("tag-roguelike", R.string.itch_facet_roguelike, Kind.TAG),
                 ItchFacet("tag-multiplayer", R.string.itch_facet_multiplayer, Kind.TAG),
                 ItchFacet("tag-anime", R.string.itch_facet_anime, Kind.TAG),
-                ItchFacet("tag-retro", R.string.itch_facet_retro, Kind.TAG),
                 ItchFacet("tag-story-rich", R.string.itch_facet_story_rich, Kind.TAG),
                 ItchFacet("tag-sandbox", R.string.itch_facet_sandbox, Kind.TAG),
                 ItchFacet("tag-fangame", R.string.itch_facet_fangame, Kind.TAG),

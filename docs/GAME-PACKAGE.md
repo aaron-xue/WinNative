@@ -11,7 +11,7 @@
 | `app/src/main/app/shell/UnifiedActivityDrawer.kt` → `AddCustomGameDialog` / `selectExecutable()` | 选择文件、识别 `.game`、回填表单 |
 | `app/src/main/feature/shortcuts/GamePackageImporter.kt` | 解包 + 解析 `manifests.json` |
 | `app/src/main/shared/io/ArchiveExtractor.kt` | 底层解压（zip/7z/tar/gz/bz2/xz/zstd） |
-| `app/src/main/app/shell/UnifiedActivityDrawer.kt` → `addCustomGame()` / `RetroShortcuts.create()` | 真正创建快捷方式 |
+| `app/src/main/app/shell/UnifiedActivityDrawer.kt` → `addCustomGame()` | 真正创建快捷方式 |
 | `app/src/main/shared/android/DirectoryPickerDialog.kt` | 文件选择器的可执行后缀白名单（含 `game`） |
 
 ---
@@ -20,7 +20,7 @@
 
 1. 把 `.game` 文件放到设备上（例如 `Download` 或内部存储根目录）。
    > Android 11+ 浏览 `Download` 等目录需要「所有文件访问权限」，缺失时应用会弹提示并跳转授权页。
-2. 打开库界面 → **添加自定义游戏（Add Custom Game）** → 点击 **Select Executable or Console ROM**。
+2. 打开库界面 → **添加自定义游戏（Add Custom Game）** → 点击 **Select Executable**。
 3. 选中 `.game` 文件。解析成功后：
    - 游戏名 = `manifest.name`（可在对话框里修改）；
    - 可执行文件 = `manifest.exe` 解析出的真实路径；
@@ -138,18 +138,16 @@ val exeFile = resolvePath(baseDir, exeRaw)   // raw.startsWith("/") ? File(raw) 
 
 `AddCustomGameDialog.selectExecutable(path)`：
 
-1. 后缀（忽略大小写）为 `game` → 走导入包分支（否则按普通 exe/ROM 处理）。
+1. 后缀（忽略大小写）为 `game` → 走导入包分支（否则按普通 exe 处理）。
 2. 在 `.game` 同级目录创建临时目录 `.wn-import-<UUID>`，解压进去。
 3. 读取 `<临时目录>/manifests.json` 并解析 `name` / `exe` / `cover` / `shortcut`。
 4. 解析 `exe`（见上），校验文件存在；解析并复制 `cover` 与 `shortcut`（竖向封面）。
 5. 用解析结果回填对话框；清空临时目录（`finally` 中递归删除）。
 6. 用户点 **Add**：
-   - 若 `exe` 后缀能识别为主机 ROM（`RetroSystems.detectForFile`）→ 走 `RetroShortcuts.create()`，
-     生成复古快捷方式，游戏目录 = ROM 所在目录；
-   - 否则走 `addCustomGame()`，生成 `.desktop` 快捷方式，游戏目录由
+   - 走 `addCustomGame()`，生成 `.desktop` 快捷方式，游戏目录由
      `LibraryShortcutUtils.detectCustomGameFolder(exe)` 推断（也可在对话框里手动改）。
 
-**Add 可用条件**：已选可执行文件 + 名称非空 + 未在提交中 + （识别到主机系统 **或** 已得到游戏目录）。
+**Add 可用条件**：已选可执行文件 + 名称非空 + 未在提交中 + 已得到游戏目录。
 
 ---
 
@@ -175,8 +173,7 @@ val exeFile = resolvePath(baseDir, exeRaw)   // raw.startsWith("/") ? File(raw) 
 - `.game` 只承载**元数据**：解包目录是临时的，不会被搬进游戏库；包里的游戏本体不会被安装。
 - 因此 `exe` 通常应指向设备上**已经存在**的游戏；否则请把游戏目录放在 `.game` 旁边并使用相对路径。
 - `manifests.json` 必须位于压缩包**根目录**，键名必须严格是 `name` / `exe` / `cover` / `shortcut`。
-- `exe` 建议是 Windows 可启动文件（`.exe` `.bat` `.cmd` `.msi`）或受支持的主机 ROM
-  （支持列表见 [RETRO-CONSOLES.md](RETRO-CONSOLES.md)）；指向其它类型文件不会报错，但无法正常启动。
+- `exe` 建议是 Windows 可启动文件（`.exe` `.bat` `.cmd` `.msi`）；指向其它类型文件不会报错，但无法正常启动。
 - 封面优先级：`manifest.cover` > 从 exe 提取的图标 > 自动刮削（需开启自动刮削，且仅 PC 游戏路径）。
 - 竖向封面（`manifest.shortcut`）仅被 DEFAULT 布局底部卡片使用；DEFAULT 布局的大背景始终使用 `cover`（或沉浸式背景），
   其余布局（GRID_4 / CAROUSEL / LIST）仍只使用 `cover`，不受影响。

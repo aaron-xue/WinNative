@@ -12,16 +12,14 @@
 
 **WinNative** is an advanced, high-performance Windows (x86_64) emulation environment for Android,
 unifying the best of **Winlator Bionic** and **Pluvia**. It delivers the full Winlator experience,
-makes it easy to connect your Steam, Epic and GOG libraries, and runs classic console games
-alongside them.
+makes it easy to connect your Steam, Epic and GOG libraries.
 
 | | |
 | --- | --- |
 | 📦 **Install** | [Releases](https://github.com/WinNative-Emu/WinNative/releases) |
-| 🎮 **Retro consoles** | [docs/RETRO-CONSOLES.md](docs/RETRO-CONSOLES.md) — NES through PlayStation 2 |
 | 🎞️ **Frame generation** | [docs/FRAME-GENERATION.md](docs/FRAME-GENERATION.md) — LSFG and WFG (WinNative/Winlator Frame Generator) |
 | 🔨 **Build from source** | [docs/BUILDING.md](docs/BUILDING.md) |
-| 🙏 **Credits & licenses** | [CREDITS.md](CREDITS.md) · [EMULATOR_CREDITS.md](EMULATOR_CREDITS.md) |
+| 🙏 **Credits & licenses** | [CREDITS.md](CREDITS.md) |
 | 💬 **Chat** | [Discord](https://discord.gg/uhTkvGfakU) |
 
 ---
@@ -57,8 +55,7 @@ This fork ships **English and Simplified Chinese only**. If you compile a fresh 
 
 WinNative stands on work by **brunodev85** (Winlator), **Pipetto-crypto** (Winlator Bionic), the
 **Pluvia**/**GameNative** community, the **Mesa3D** team, **Mr. Goldberg** and **Detanup01**
-(Goldberg Steam Emulator), **Filippo Scognamiglio** (LibretroDroid) and the **libretro** core
-authors, the **ARMSX2**, **PCSX2** and **Dolphin** teams, **PancakeTAS** (lsfg-vk),
+(Goldberg Steam Emulator), **PancakeTAS** (lsfg-vk),
 **Camille LaVey** of the **Eden Emulator Project** (the Vulkan LSFG port this one derives from),
 **qwertypower** of **DEVAR Entertainment LLC** (WFG — WinNative/Winlator Frame Generator, the
 open-source frame generation engine), **OpenCV** and
@@ -66,9 +63,7 @@ Till Kroeger (the DIS algorithm), **DXVK** (the `dxbc` translator), and **The412
 (DirectAudio and Steam Controller support), and the **SDL** contributors.
 
 That list is a summary, not the attribution itself. **[CREDITS.md](CREDITS.md)** carries the full
-acknowledgments, including exactly which files came from which upstream project, and
-**[EMULATOR_CREDITS.md](EMULATOR_CREDITS.md)** carries the per-component license table and the
-GPL corresponding-source statement.
+acknowledgments, including exactly which files came from which upstream project.
 
 WinNative is released under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).
 The WFG frame generator in `app/src/main/cpp/wfg` is by **qwertypower** (DEVAR Entertainment LLC) and

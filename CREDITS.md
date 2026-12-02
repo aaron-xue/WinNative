@@ -6,8 +6,6 @@
 
 WinNative is a community project built on other people's work. This page is the full
 attribution for everything WinNative is built from, including the parts we did not write.
-Per-component license tables for the retro-console and emulator side live in
-[EMULATOR_CREDITS.md](EMULATOR_CREDITS.md).
 
 WinNative is distributed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)).
 Copyright and license notices are preserved in every file that carries upstream work, and the
@@ -24,24 +22,6 @@ corresponding source for every copyleft component is available from the projects
 - **Mesa/Turnip** contributions by the [Mesa3D](https://www.mesa3d.org/) team
 - **Goldberg Steam Emulator** by [Mr. Goldberg](https://gitlab.com/Mr_Goldberg/goldberg_emulator),
   maintained by [Detanup01](https://github.com/Detanup01/gbe_fork)
-
-## Retro console emulation
-
-- **LibretroDroid** by [Filippo Scognamiglio](https://github.com/Swordfish90/LibretroDroid)
-  (GPL-3.0) — the embedded libretro host for retro console support
-- **libretro / RetroArch** and the individual core authors, built from source:
-  [FCEUmm](https://github.com/libretro/libretro-fceumm),
-  [Snes9x](https://github.com/libretro/snes9x),
-  [Gambatte](https://github.com/libretro/gambatte-libretro),
-  [mGBA](https://github.com/libretro/mgba),
-  [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX),
-  [Mupen64Plus-Next](https://github.com/libretro/mupen64plus-libretro-nx),
-  [Beetle PSX](https://github.com/libretro/beetle-psx-libretro)
-- **ARMSX2** by the [ARMSX2](https://github.com/ARMSX2/ARMSX2) team (GPL-3.0) — the PlayStation 2
-  core, a fork of **[PCSX2](https://github.com/pcsx2/pcsx2)** (GPL-3.0), built from source into
-  `libemucore`. PS2 online play uses PCSX2's DEV9 network adapter
-- **Dolphin** by the [Dolphin team](https://github.com/dolphin-emu/dolphin) (GPL-2.0-or-later) —
-  the GameCube and Wii core, including its native NetPlay engine
 
 ## Frame generation
 
@@ -250,8 +230,7 @@ Credit history — every commit below is The412Banner's, in
 | `c2acbbd` | 2026-09-10 | Merge branch 'feat/steam-controller-sdl': opt-in Steam Controller support via SDL3 |
 
 Bannerlator is GPL-3.0, the same license as WinNative, and remains so. SDL3 is Zlib-licensed and
-uses a separate Java/JNI namespace and native library for this integration, with a Bluetooth transport patch; see [`vendor/maven/README.md`](vendor/maven/README.md) and
-[`EMULATOR_CREDITS.md`](EMULATOR_CREDITS.md).
+uses a separate Java/JNI namespace and native library for this integration, with a Bluetooth transport patch; see [`vendor/maven/README.md`](vendor/maven/README.md).
 
 > Steam Controller support, controller test and visual binder by The412Banner
 > (https://github.com/The412Banner/Bannerlator)
