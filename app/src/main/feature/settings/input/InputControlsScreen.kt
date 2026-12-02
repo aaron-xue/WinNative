@@ -100,6 +100,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -242,6 +243,7 @@ data class InputControllerCardState(
     val gyroMouseEnabled: Boolean = false,
     val gyroMouseScale: Int = 50,
     val vibrationEnabled: Boolean = true,
+    val batteryLevel: Int = -1,
 )
 
 data class InputControllerBindingState(
@@ -2543,11 +2545,60 @@ private fun ControllerCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(1.dp))
-                    Text(
-                        text = "${state.bindingCount} ${stringResource(R.string.session_gamepad_bindings)}",
-                        color = InputTextSecondary,
-                        fontSize = InputSecondaryTextSize,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.batteryLevel >= 0) {
+                            val fraction = (state.batteryLevel.coerceIn(0, 100)) / 100f
+                            val batteryColor = if (state.batteryLevel <= 20) InputDanger else InputTextSecondary
+                            val fillColor = if (state.batteryLevel <= 20) InputDanger else InputAccent
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .width(36.dp)
+                                        .height(18.dp)
+                                        .border(1.dp, batteryColor, RoundedCornerShape(4.dp))
+                                        .padding(1.5.dp),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(fraction)
+                                            .background(fillColor, RoundedCornerShape(2.dp)),
+                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${state.batteryLevel}%",
+                                        color = InputTextPrimary,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        style =
+                                            TextStyle(
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .width(2.dp)
+                                        .height(7.dp)
+                                        .background(batteryColor, RoundedCornerShape(1.dp)),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = "${state.bindingCount} ${stringResource(R.string.session_gamepad_bindings)}",
+                            color = InputTextSecondary,
+                            fontSize = InputSecondaryTextSize,
+                        )
+                    }
                 }
                 
                 if (state.showBindings) {

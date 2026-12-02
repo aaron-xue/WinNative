@@ -2,6 +2,7 @@ package com.winlator.cmod.runtime.input.controls;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -385,6 +386,15 @@ public class ExternalController {
       }
     }
     return false;
+  }
+
+  public int getBatteryLevel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return -1;
+    InputDevice device = InputDevice.getDevice(getDeviceId());
+    if (device == null) return -1;
+    float capacity = device.getBatteryState().getCapacity();
+    if (capacity < 0) return -1;
+    return Math.round(capacity);
   }
 
   public ExternalControllerBinding getControllerBinding(int keyCode) {

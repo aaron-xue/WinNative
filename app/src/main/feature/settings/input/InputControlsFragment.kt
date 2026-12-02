@@ -576,6 +576,7 @@ class InputControlsFragment : Fragment() {
                             gyroMouseEnabled = controller.isGyroMouseEnabled,
                             gyroMouseScale = controller.getGyroMouseScale(),
                             vibrationEnabled = controller.isVibrationEnabled,
+                            batteryLevel = controller.getBatteryLevel(),
                         )
                     },
                 dialog = dialogState,
