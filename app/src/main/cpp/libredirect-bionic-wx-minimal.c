@@ -612,8 +612,6 @@ static int (*real_fstatat)(int, const char *, struct stat *, int);
 static int (*real_memfd_create)(const char *, unsigned int);
 static int (*real_sigaction)(int, const struct sigaction *, struct sigaction *);
 static sighandler_t (*real_signal)(int, sighandler_t);
-static void (*real_exit)(int);
-static void (*real__exit)(int);
 static int (*real_execve)(const char *, char *const[], char *const[]);
 static int (*real_execv)(const char *, char *const[]);
 static int (*real_ioctl)(int, int, void *);
@@ -640,8 +638,6 @@ static void resolve_all(void) {
     real_memfd_create = (int (*)(const char *, unsigned int))dlsym(RTLD_NEXT, "memfd_create");
     real_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *))dlsym(RTLD_NEXT, "sigaction");
     real_signal = (sighandler_t (*)(int, sighandler_t))dlsym(RTLD_NEXT, "signal");
-    real_exit = (void (*)(int))dlsym(RTLD_NEXT, "exit");
-    real__exit = (void (*)(int))dlsym(RTLD_NEXT, "_exit");
     real_execve = (int (*)(const char *, char *const[], char *const[]))dlsym(RTLD_NEXT, "execve");
     real_execv = (int (*)(const char *, char *const[]))dlsym(RTLD_NEXT, "execv");
     real_ioctl = (int (*)(int, int, void *))dlsym(RTLD_NEXT, "ioctl");
@@ -691,19 +687,40 @@ static void dump_open_history(void) {
 }
 
 /* Exit-path interceptors: tell us HOW and WHY Wine is quitting. */
+
+/* Set once the process has begun tearing down. The SIGSEGV handler stays
+ * installed through teardown (see mark_exiting) as a safety net: any JIT page
+ * fault still arriving is flipped normally, and any other fault terminates the
+ * process cleanly with the status the guest requested instead of forwarding to
+ * a guest handler whose unwind state is already gone.
+ *
+ * Note: we deliberately do NOT call libc's exit()/real_exit() here. Its atexit
+ * pass runs FEXCore/Wine teardown that still touches the JIT cache; by then the
+ * guest's SIGSEGV handling has already been reset (via a raw rt_sigaction that
+ * bypasses our sigaction() interceptor), so a single teardown fault is
+ * delivered with default action and kills the process, surfacing as exit code
+ * 139. Skipping the atexit pass is safe: the wineserver persists registry and
+ * prefix state independently of the client process, and the kernel reclaims the
+ * JIT cache. We terminate with the requested status via exit_group. */
+static volatile int g_exiting = 0;
+static volatile int g_exit_status = 0;
+
+static void mark_exiting(void);
+
 void exit(int status) {
     LOGI("exit(status=%d) called", status);
     dump_open_history();
-    if (!real_exit) real_exit = (void (*)(int))dlsym(RTLD_NEXT, "exit");
-    if (real_exit) real_exit(status);
-    for (;;) syscall(SYS_exit_group, status);
+    g_exit_status = status;
+    mark_exiting();
+    syscall(SYS_exit_group, status);
+    for (;;) {}
 }
 
 void _exit(int status) {
     LOGI("_exit(status=%d) called", status);
     dump_open_history();
-    if (!real__exit) real__exit = (void (*)(int))dlsym(RTLD_NEXT, "_exit");
-    if (real__exit) real__exit(status);
+    g_exit_status = status;
+    mark_exiting();
     syscall(SYS_exit_group, status);
     for (;;) {}
 }
@@ -1036,6 +1053,14 @@ static void save_guest_sigsegv_handler(sighandler_t handler) {
 }
 
 static void forward_signal(int sig, siginfo_t *si, void *ctx) {
+    /* Once teardown has begun the guest handler's unwind state (setjmp/longjmp
+     * frame, FEXCore context) may already be destroyed, so forwarding a fault
+     * into it crashes the process and surfaces as exit code 139 (SIGSEGV).
+     * Terminate cleanly with the status the guest requested instead. */
+    if (g_exiting) {
+        syscall(SYS_exit_group, g_exit_status);
+        for (;;) {}
+    }
     if (g_prev_segv_valid) {
         if (g_prev_segv.sa_flags & SA_SIGINFO) {
             g_prev_segv.sa_sigaction(sig, si, ctx);
@@ -1191,6 +1216,21 @@ static void install_sigsegv_handler(void) {
     }
 }
 
+/* Called from the exit/_exit interceptors once the guest has decided to quit.
+ * We deliberately KEEP our own SIGSEGV handler installed through teardown.
+ * FEXCore/Box64 and Wine still touch their JIT code cache during their atexit
+ * cleanups, and those pages still need the RW<->RX flip this shim provides. If
+ * we instead handed the disposition back to the guest (FEXCore's handler), a
+ * teardown fault -- a write to a page we currently hold in RX, a guard-page
+ * touch, or a stale-code access -- would be delivered to a guest handler whose
+ * unwind state is already being destroyed, crashing the process and surfacing
+ * as exit code 139 (SIGSEGV). So we only flag teardown here: the handler stays
+ * installed, flips JIT pages normally, and turns any other fault into a clean
+ * exit_group with the requested status (see forward_signal). */
+static void mark_exiting(void) {
+    g_exiting = 1;
+}
+
 /* ----------------------------------------------------------------------------
  * Bionic path redirection for /system/lib{64}/<name>.
  * -------------------------------------------------------------------------- */
@@ -1331,22 +1371,25 @@ static const char *redirect_path(const char *path) {
  * Interceptors.
  * -------------------------------------------------------------------------- */
 
-/* Can this RWX mmap request be satisfied with a memfd dual-map? We only take
- * that path for anonymous, non-fixed mappings without a file backing, because
- * those are exactly the mappings a JIT allocates for code. Anything else (fixed
- * addresses, MAP_SHARED file mappings, fd-backed mappings) keeps the original
- * downgrade-to-RW + mprotect-flip behavior. */
+/* Gate for the (now disabled) memfd dual-map fast path. Historically this took
+ * anonymous, non-fixed, fd-less mappings (the shape a JIT allocates for code)
+ * and served them as an RW view plus an RX mirror. That is disabled (see the
+ * body); every RWX request now keeps the original downgrade-to-RW + mprotect-flip
+ * behavior, which matches GameNative's "rebake" approach. */
 static int can_dual_map(void *addr, int flags, int fd) {
-    if (addr != NULL) return 0;
-    if (fd != -1) return 0;
-    if (flags & MAP_FIXED) return 0;
-#ifdef MAP_FIXED_NOREPLACE
-    if (flags & MAP_FIXED_NOREPLACE) return 0;
-#endif
-#ifdef MAP_ANONYMOUS
-    if (!(flags & MAP_ANONYMOUS)) return 0;
-#endif
-    return 1;
+    /* The dual-map fast path (RW view + RX mirror + PC redirection) is disabled
+     * on purpose. FEXCore and Box64 emit position-dependent JIT code whose
+     * absolute branches and dispatcher addresses are computed from the RW view,
+     * so redirecting the PC to a *different* virtual address (the RX mirror)
+     * leaves those absolute references pointing at non-executable RW pages and
+     * the guest crashes with SIGSEGV (exit 139). GameNative's shim keeps the
+     * same virtual address and only flips the page between RW and RX ("rebake"),
+     * which is exactly what the downgrade-to-RW + mprotect-flip path below does.
+     * Always return 0 so every RWX request takes that flip path instead. */
+    (void)addr;
+    (void)flags;
+    (void)fd;
+    return 0;
 }
 
 /* Allocate a dual-mapped RWX region backed by an anonymous memfd:

@@ -140,9 +140,14 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     File sourceFile = new File(nativeLibDir, libraryName);
 
     long apkInstalledAt = new File(context.getApplicationInfo().sourceDir).lastModified();
+    // extractNativeLibs=false keeps native libraries mmap'd straight out of the APK,
+    // so nativeLibraryDir does not contain them. When sourceFile is missing, the APK's
+    // lib/<abi>/ entry is the source of truth for the staleness check.
+    long expectedSize =
+        sourceFile.exists() ? sourceFile.length() : apkNativeLibSize(context, libraryName);
     boolean destIsStale =
         destFile.exists()
-            && (destFile.length() != sourceFile.length()
+            && (destFile.length() != expectedSize
                 || destFile.lastModified() < apkInstalledAt);
 
     if (sourceFile.exists() && (!destFile.exists() || destIsStale)) {
@@ -161,10 +166,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
       } catch (Exception e) {
         Log.e("GuestLauncher", "Failed to copy " + libraryName, e);
       }
-    } else if (!destFile.exists()) {
+    } else if (!destFile.exists() || destIsStale) {
       Log.d(
           "GuestLauncher",
-          "Extracting " + libraryName + " from APK (not found in nativeLibDir or imagefs)");
+          "Extracting " + libraryName + " from APK (missing or stale in imagefs)");
       try (java.util.zip.ZipFile apk =
           new java.util.zip.ZipFile(context.getApplicationInfo().sourceDir)) {
         String abi = android.os.Build.SUPPORTED_ABIS[0];
@@ -210,6 +215,26 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
           libraryName + " is NOT available after ensure - this will cause issues!");
     }
     return result ? destFile : null;
+  }
+
+  /**
+   * Returns the uncompressed size of the given library inside the APK's lib/<abi>/ entry,
+   * or -1 if the entry is not present. Used as the staleness reference when
+   * extractNativeLibs=false leaves nativeLibraryDir empty.
+   */
+  private static long apkNativeLibSize(Context context, String libraryName) {
+    String abi = android.os.Build.SUPPORTED_ABIS[0];
+    String entryName = "lib/" + abi + "/" + libraryName;
+    try (java.util.zip.ZipFile apk =
+        new java.util.zip.ZipFile(context.getApplicationInfo().sourceDir)) {
+      java.util.zip.ZipEntry entry = apk.getEntry(entryName);
+      if (entry != null) {
+        return entry.getSize();
+      }
+    } catch (IOException e) {
+      Log.e(TAG, "Failed to inspect APK entry " + entryName, e);
+    }
+    return -1L;
   }
 
   public void setWorkingDir(File workingDir) {
