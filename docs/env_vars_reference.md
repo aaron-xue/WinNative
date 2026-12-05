@@ -398,6 +398,23 @@ Wine DLL 覆盖设置。用于指定哪些 DLL 使用 Wine 内置版本（builti
 
 ---
 
+### PROTON_DISABLE_LSTEAMCLIENT
+| 属性 | 值 |
+|------|-----|
+| 类型 | 复选框（CHECKBOX） |
+| 默认值 | `0` |
+
+Proton 内置的 lsteamclient 钩子层开关（来源：proton-wine 项目）。默认 `0` 保持 Proton 内置的 lsteamclient 钩子启用；设为 `1` 时禁用该钩子，改为加载原生 Steam 客户端 DLL（steamclient64.dll、gameoverlayrenderer64.dll 等）。
+
+| 值 | 含义 |
+|----|------|
+| `0` | 保持启用（默认） |
+| `1` | 禁用 lsteamclient 钩子 |
+
+用于需要 VAC（Valve Anti-Cheat）反作弊的安全联机场景，此时必须加载原生 Steam 客户端 DLL 而非 Proton 内置钩子。
+
+---
+
 ## 类型说明
 
 | 类型 | 说明 |

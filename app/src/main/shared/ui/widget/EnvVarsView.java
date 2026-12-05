@@ -49,6 +49,7 @@ public class EnvVarsView extends FrameLayout {
     {"WINEFSYNC", "CHECKBOX", "0", "1"},
     {"PROTON_NO_NTSYNC", "CHECKBOX", "0", "1"},
     {"PROTON_NO_KERNEL_NTSYNC", "CHECKBOX", "0", "1"},
+    {"PROTON_DISABLE_LSTEAMCLIENT", "CHECKBOX", "0", "1"},
     {"FD_DEV_FEATURES", "SELECT_MULTIPLE", "enable_tp_ubwc_flag_hint=1", "storage_8bit=1"},
     {
       "TU_DEBUG",

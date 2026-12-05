@@ -11824,6 +11824,8 @@ public class XServerDisplayActivity extends FixedFontScaleAppCompatActivity
                 || "true".equalsIgnoreCase(envVars.get("PROTON_NO_NTSYNC"));
         boolean kernelNtSyncOff = "1".equals(envVars.get("PROTON_NO_KERNEL_NTSYNC"))
                 || "true".equalsIgnoreCase(envVars.get("PROTON_NO_KERNEL_NTSYNC"));
+        boolean lsteamClientDisabled = "1".equals(envVars.get("PROTON_DISABLE_LSTEAMCLIENT"))
+                || "true".equalsIgnoreCase(envVars.get("PROTON_DISABLE_LSTEAMCLIENT"));
 
         if (fsyncOn) {
             envVars.put("WINEFSYNC", "1");
@@ -11841,6 +11843,12 @@ public class XServerDisplayActivity extends FixedFontScaleAppCompatActivity
             envVars.put("PROTON_NO_KERNEL_NTSYNC", "1");
         } else {
             envVars.remove("PROTON_NO_KERNEL_NTSYNC");
+        }
+
+        if (lsteamClientDisabled) {
+            envVars.put("PROTON_DISABLE_LSTEAMCLIENT", "1");
+        } else {
+            envVars.remove("PROTON_DISABLE_LSTEAMCLIENT");
         }
     }
 

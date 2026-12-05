@@ -4199,6 +4199,10 @@ private fun VariablesSection(
             current.add(EnvVarItem("PROTON_NO_KERNEL_NTSYNC", "0"))
             changed = true
         }
+        if (current.none { it.key == "PROTON_DISABLE_LSTEAMCLIENT" }) {
+            current.add(EnvVarItem("PROTON_DISABLE_LSTEAMCLIENT", "0"))
+            changed = true
+        }
         if (changed) {
             state.envVars.value = current
         }

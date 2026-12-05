@@ -2009,6 +2009,7 @@ Installed path:
     <string name="help_env_wine_do_not_create_dxgi_device_manager">Disables Wine from creating a DXGI device manager. Some games crash or render incorrectly when Wine creates one — enable this to avoid the issue.</string>
     <string name="help_env_wine_new_mediasource">Uses the new Media Source implementation. Enables Wine\'s video/audio decoders for more format support.</string>
     <string name="help_env_wine_large_address_aware">Enables Large Address Aware. Allows 32-bit Windows programs to access more than 2GB of memory (up to 4GB), helpful for memory-intensive games.</string>
+    <string name="help_env_proton_disable_lsteamclient">Set to 1 to disable Proton\'s built-in lsteamclient hook layer and load the native Steam client DLLs (steamclient64.dll, gameoverlayrenderer64.dll, etc.) instead. Required for VAC-secured online play. Default 0 keeps the built-in hook enabled.</string>
     <string name="help_env_winedlloverrides">Wine DLL override settings. Specifies which DLLs use builtin or native versions. Format: dllname1,dllname2=n,b;…\n\nExample: msvcp140,concrt140=n,b means use native, fall back to builtin.</string>
     <string name="settings_help_box64_env_vars_title">Box64 Environment Variables Reference</string>
     <string name="help_env_box64_cat_dynarec">Dynarec Core Settings</string>
@@ -2051,6 +2052,8 @@ Installed path:
     <string name="help_env_box64_mmap32">Enable 32-bit memory mapping. Allows memory mapping in the low 4GB address space — critical for some 64-bit programs that need 32-bit pointers.</string>
     <string name="help_opt_enable">Enable</string>
     <string name="help_opt_disable">Disable</string>
+    <string name="help_opt_lsteamclient_off">Keep enabled (default)</string>
+    <string name="help_opt_lsteamclient_on">Disable lsteamclient hook</string>
     <string name="help_opt_mesa_cache_true">Enable shader cache</string>
     <string name="help_opt_mesa_cache_false">Disable shader cache</string>
     <string name="help_opt_dxvk_timeline_enable">Enable timeline semaphores</string>

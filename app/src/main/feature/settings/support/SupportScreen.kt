@@ -331,6 +331,16 @@ private val envVarCategories = listOf(
                 ),
             ),
             EnvVarInfo(
+                name = "PROTON_DISABLE_LSTEAMCLIENT",
+                type = EnvVarType.CHECKBOX,
+                descriptionRes = R.string.help_env_proton_disable_lsteamclient,
+                default = "0",
+                options = listOf(
+                    EnvVarOption("0", R.string.help_opt_lsteamclient_off),
+                    EnvVarOption("1", R.string.help_opt_lsteamclient_on),
+                ),
+            ),
+            EnvVarInfo(
                 name = "WINEDLLOVERRIDES",
                 type = EnvVarType.TEXT,
                 descriptionRes = R.string.help_env_winedlloverrides,

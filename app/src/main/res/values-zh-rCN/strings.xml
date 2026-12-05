@@ -1863,6 +1863,7 @@
     <string name="help_env_wine_do_not_create_dxgi_device_manager">禁用 Wine 创建 DXGI 设备管理器。某些游戏在 Wine 创建 DXGI 设备管理器后会崩溃或渲染异常，启用此选项可避免。</string>
     <string name="help_env_wine_new_mediasource">使用新版 Media Source 实现。启用 Wine 的视频/音频解码器，支持更多格式。</string>
     <string name="help_env_wine_large_address_aware">启用大地址感知（Large Address Aware）。允许 32 位 Windows 程序访问超过 2GB 的内存空间（最多 4GB），对某些内存需求大的游戏有帮助。</string>
+    <string name="help_env_proton_disable_lsteamclient">设为 1 时禁用 Proton 内置的 lsteamclient 钩子层，改为加载原生 Steam 客户端 DLL（steamclient64.dll、gameoverlayrenderer64.dll 等），用于需要 VAC 反作弊的安全联机。默认 0 保持内置钩子启用。</string>
     <string name="help_env_winedlloverrides">Wine DLL 覆盖设置。用于指定哪些 DLL 使用 Wine 内置版本（builtin）或 Windows 原生版本（native），格式为 dllname1,dllname2=n,b;…。\n\n示例：msvcp140,concrt140=n,b 表示使用原生版本，如果没有则回退到内置版本。</string>
     <string name="settings_help_box64_env_vars_title">Box64 环境变量说明</string>
     <string name="help_env_box64_cat_dynarec">Dynarec 核心设置</string>
@@ -1905,6 +1906,8 @@
     <string name="help_env_box64_mmap32">启用 32 位内存映射。允许在低 4GB 地址空间进行内存映射，对于需要 32 位指针的 64 位程序至关重要。</string>
     <string name="help_opt_enable">启用</string>
     <string name="help_opt_disable">禁用</string>
+    <string name="help_opt_lsteamclient_off">保持启用（默认）</string>
+    <string name="help_opt_lsteamclient_on">禁用 lsteamclient 钩子</string>
     <string name="help_opt_mesa_cache_true">启用着色器缓存</string>
     <string name="help_opt_mesa_cache_false">禁用着色器缓存</string>
     <string name="help_opt_dxvk_timeline_enable">启用时间线信号量</string>
