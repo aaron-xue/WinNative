@@ -85,8 +85,8 @@ jobs:
       matrix:
         flavor:
           - name: Standard
-            gradleTask: assembleStandardLegacyDebug
-            apkPath: app/build/outputs/apk/standardLegacy/debug/standardLegacy.apk
+            gradleTask: assembleStandardDebug
+            apkPath: app/build/outputs/apk/standard/debug/standard.apk
             artifactName: release-apk-standard
 
     steps:

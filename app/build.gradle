@@ -126,6 +126,8 @@ android {
         applicationId "com.winnative.cmod"
         versionCode appVersionCode
         versionName appVersionName
+        minSdk 26
+        targetSdk 28
         testInstrumentationRunner "com.winlator.cmod.StoreUiTestRunner"
 
         externalNativeBuild {
@@ -205,7 +207,7 @@ android {
         }
     }
 
-    flavorDimensions "branding", "androidApi"
+    flavorDimensions "branding"
 
     productFlavors {
         standard {
@@ -213,22 +215,6 @@ android {
             dimension "branding"
             applicationId "com.winnative.cmod"
             buildConfigField "String", "BRANDING_FLAVOR", "\"standard\""
-        }
-
-        legacy {
-            dimension "androidApi"
-            isDefault true
-            minSdk 26
-            targetSdk 28
-            buildConfigField "boolean", "MODERN_ANDROID", "false"
-            buildConfigField "String", "PRELOAD_BIONIC_SO", "\"libredirect-bionic.so\""
-        }
-        modern {
-            dimension "androidApi"
-            minSdk 29
-            targetSdk 36
-            buildConfigField "boolean", "MODERN_ANDROID", "true"
-            buildConfigField "String", "PRELOAD_BIONIC_SO", "\"libredirect-bionic-wx.so\""
         }
     }
 

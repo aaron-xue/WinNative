@@ -257,23 +257,6 @@ add_library(waudio SHARED
 target_compile_options(waudio PRIVATE -Wall -Wextra -fvisibility=hidden)
 target_link_libraries(waudio log dl)
 
-# Open-source W^X shim for the modern (targetSdk 36 / Android 16) flavor. It
-# replaces the closed-source libredirect-bionic-wx-minimal.so: downgrades RWX
-# mmap/mprotect requests and re-bakes JIT pages via a SIGSEGV handler, plus
-# redirects /system/lib{64} bionic paths to /apex/com.android.runtime. Symbols
-# must keep default visibility so they interpose libc through LD_PRELOAD.
-add_library(redirect-bionic-wx-minimal SHARED
-        libredirect-bionic-wx-minimal.c
-)
-target_compile_options(redirect-bionic-wx-minimal PRIVATE -Wall -Wextra)
-# The shim re-bakes JIT pages at the host 4KB page granularity (see
-# g_page_size / SIGSEGV flip logic) and interposes mmap/mprotect through
-# LD_PRELOAD. It must therefore stay 4KB-aligned like the proton/FEX runtime
-# binaries, unlike the app-side native libs which use 16KB alignment for
-# 16KB-page device support. Override the global -z,max-page-size=16384 here.
-target_link_options(redirect-bionic-wx-minimal PRIVATE "-Wl,-z,max-page-size=4096")
-target_link_libraries(redirect-bionic-wx-minimal log dl)
-
 find_package(SDL3 REQUIRED CONFIG)
 
 add_library(steamctrl SHARED

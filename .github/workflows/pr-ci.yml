@@ -28,8 +28,8 @@ jobs:
         flavor:
           - name: Standard
             artifactName: apk-standard
-            gradleTask: assembleStandardLegacyDebug
-            apkPath: app/build/outputs/apk/standardLegacy/debug/standardLegacy.apk
+            gradleTask: assembleStandardDebug
+            apkPath: app/build/outputs/apk/standard/debug/standard.apk
 
     steps:
     - name: Clone repository

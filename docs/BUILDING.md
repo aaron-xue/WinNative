@@ -39,33 +39,22 @@ rustup target add aarch64-linux-android
 **Command line:**
 
 ```bash
-./gradlew assembleStandardLegacyDebug
+./gradlew assembleStandardDebug
 ```
 
 On Windows use `.\gradlew.bat`.
 
 ## Flavors
 
-Flavors come in two dimensions, so every variant is a `<branding><androidApi>` pair.
-
-The **branding** dimension chooses the application id. The project builds a single standard
-package, which is what lets several forks sit side by side.
+The project builds a single **branding** flavor, which sets the application id.
 
 | Flavor | Application id | Why |
 | --- | --- | --- |
 | `standard` | `com.winnative.cmod` | Standard package name for side-loading alongside other forks |
 
-The **androidApi** dimension chooses the Android 16 (W^X) strategy:
+The app targets `targetSdk 28` (minSdk 26), both defined in `defaultConfig`.
 
-| Flavor | targetSdk | minSdk | Purpose |
-| --- | --- | --- | --- |
-| `legacy` (default) | 28 | 26 | The long-standing build; keeps the old JIT memory path and broad device support |
-| `modern` | 36 | 29 | Android 16 targetSdk build that preloads the W^X-safe `libredirect-bionic-wx-minimal.so` shim so Wine survives the strict write-xor-execute kernel |
-
-`modern` compiles the open-source W^X shim from `app/src/main/cpp/libredirect-bionic-wx-minimal.c`
-(built by the shared CMake tree) and stages it into the imagefs at launch; `legacy` does not include it.
-
-Gradle tasks follow the usual `assemble<Branding><AndroidApi><BuildType>` pattern, and output
-lands in `app/build/outputs/apk/<branding><androidApi>/<buildType>/`. The default (`legacy`)
-variant is what the CI release pipeline builds, e.g. `assembleStandardLegacyDebug` produces
-`app/build/outputs/apk/standardLegacy/debug/standardLegacy.apk`.
+Gradle tasks follow the usual `assemble<Branding><BuildType>` pattern, and output lands in
+`app/build/outputs/apk/<branding>/<buildType>/`. The CI release pipeline builds the `standard`
+variant, e.g. `assembleStandardDebug` produces
+`app/build/outputs/apk/standard/debug/standard.apk`.

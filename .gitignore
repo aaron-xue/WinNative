@@ -49,7 +49,6 @@ CMakeCache.txt
 
 # Room schema exports
 app/schemas/
-app/standardModern/
 app/standard/
 # Signing keys
 # *.jks
